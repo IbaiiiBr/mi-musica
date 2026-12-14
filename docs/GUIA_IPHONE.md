@@ -2,7 +2,7 @@
 
 Apple solo deja instalar apps de fuera de la App Store firmándolas con tu Apple ID. Con una cuenta gratuita, esa firma dura **7 días**. Para no depender del PC cada semana usaremos **SideStore**: una app que se instala una vez desde el PC y después renueva la firma desde el propio iPhone.
 
-Fuente: documentación oficial de SideStore (docs.sidestore.io), consultada el 14/12/2026.
+Fuente: documentación oficial de SideStore (docs.sidestore.io) y de iloader (github.com/nab138/iloader), consultadas el 14/12/2026.
 
 ## Qué necesitas
 
@@ -11,10 +11,11 @@ Fuente: documentación oficial de SideStore (docs.sidestore.io), consultada el 1
 - Wi-Fi (SideStore no funciona con datos móviles para instalar o renovar).
 - Tu Apple ID. Se puede usar uno secundario, que es lo más recomendable.
 
-## Paso 1 — En el PC (una sola vez)
+## Paso 1 — En el PC (una sola vez) — HECHO por Claude el 14/12/2026
 
-1. Instala **iTunes desde la web de Apple**: https://www.apple.com/itunes/download/win64. La documentación recomienda esta versión antes que la de Microsoft Store. Si no funciona, prueba la app "Apple Devices" de Microsoft Store.
-2. Instala **iloader**, el programa que pone SideStore en el iPhone: https://github.com/nab138/iloader/releases/latest/download/iloader-windows-x64.msi
+Ya instalados y comprobados: iTunes 12.13.12.3 (web de Apple, firma de Apple válida), Apple Mobile Device Support (servicio en marcha) e iloader 2.4.5 (huella SHA-256 igual a la publicada en GitHub). La app compilada está en `build-ipa\MiMusica.ipa`.
+
+Para abrir iloader: menú Inicio → escribe **iloader**. Se puede poner en español en sus ajustes.
 
 ## Paso 2 — En el iPhone (una sola vez)
 
@@ -25,9 +26,10 @@ Fuente: documentación oficial de SideStore (docs.sidestore.io), consultada el 1
 
 1. Conecta el iPhone al PC. Si el iPhone pregunta "¿Confiar en este ordenador?", pulsa **Confiar** y pon el código.
 2. Abre **iloader** en el PC.
-3. Inicia sesión con tu Apple ID. Este paso lo haces tú; distingue mayúsculas y minúsculas.
-4. Selecciona tu iPhone.
-5. Pulsa **Install SideStore (Stable)** y espera a que diga que ha terminado.
+3. (Opcional) Ajustes de iloader → **Idioma** → Español. Los nombres de abajo son los de iloader en español.
+4. En **Apple ID**, inicia sesión con tu correo y contraseña de Apple. Este paso lo haces tú. Si pide un código, es el que te llega al iPhone.
+5. En **Dispositivos**, elige tu iPhone (si no sale, **Actualizar dispositivos**).
+6. En **Instaladores**, pulsa **SideStore (Estable)** y espera a "¡SideStore instalado!".
 
 ## Paso 4 — Activar SideStore en el iPhone
 
@@ -40,9 +42,13 @@ Fuente: documentación oficial de SideStore (docs.sidestore.io), consultada el 1
 
 ## Paso 5 — Instalar "Mi música"
 
-1. Descarga el archivo `MiMusica.ipa`. Claude te dará el enlace o lo dejará en la carpeta del proyecto. Pásalo al iPhone, por ejemplo guardándolo en la app Archivos (iCloud Drive) o por AirDrop.
-2. Con **LocalDevVPN** conectado y en Wi-Fi, abre SideStore → **My Apps** → botón **+** (arriba) → elige `MiMusica.ipa`. *(No he podido confirmar este botón en la documentación oficial; es como funciona AltStore, en el que se basa SideStore. Si no lo ves, dímelo.)*
-3. Espera a que se instale. Aparecerá "Mi música" en la pantalla de inicio.
+**Forma más sencilla (por cable, desde el PC):** iloader tiene la opción "Import any IPA" (sale en su página oficial).
+1. Con el iPhone conectado por cable y seleccionado en iloader, pulsa **Importar IPA**.
+2. Selecciona `C:\IBAI\Negocios\Spotify gratis\build-ipa\MiMusica.ipa`.
+3. Espera a que termine. Aparecerá "Mi música" en la pantalla de inicio.
+*(Nombre del botón sacado de la traducción oficial de iloader 2.4.5; no lo he visto en pantalla. Si no coincide, hazme una captura.)*
+
+**Forma alternativa (desde SideStore):** pasa `MiMusica.ipa` a la app Archivos del iPhone (por ejemplo, por iCloud Drive) y, con LocalDevVPN conectado y en Wi-Fi, SideStore → **My Apps** → botón **+** → elige el archivo. Así SideStore la renueva junto a sí mismo cada semana. Es lo que usaremos cuando automaticemos la renovación.
 
 ## Renovación cada 7 días
 
