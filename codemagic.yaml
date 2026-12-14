@@ -1,0 +1,34 @@
+# Compila la app de iPhone en un Mac de Codemagic (plan gratuito) y deja el .ipa sin firmar
+# (se firma al instalarlo en el iPhone con SideStore). Mismos pasos que .github/workflows/ios.yml.
+workflows:
+  ios-sin-firmar:
+    name: Compilar app iPhone
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    scripts:
+      - name: Instalar XcodeGen
+        script: brew install xcodegen
+      - name: Generar proyecto de Xcode
+        script: cd ios-shell && xcodegen generate
+      - name: Compilar (sin firmar)
+        script: |
+          cd ios-shell
+          xcodebuild -project MiMusica.xcodeproj -scheme MiMusica -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Comprobar datos basicos de la app (Info.plist)
+        script: |
+          APP=ios-shell/build/Build/Products/Release-iphoneos/MiMusica.app
+          plutil -p "$APP/Info.plist"
+          for k in CFBundleExecutable CFBundleIdentifier CFBundlePackageType UIBackgroundModes PlayerURL; do
+            /usr/libexec/PlistBuddy -c "Print :$k" "$APP/Info.plist" > /dev/null || { echo "FALTA $k"; exit 1; }
+          done
+          ls "$APP/player-web"
+      - name: Empaquetar .ipa
+        script: |
+          cd ios-shell/build/Build/Products/Release-iphoneos
+          mkdir -p Payload
+          cp -R MiMusica.app Payload/
+          zip -qr "$CM_BUILD_DIR/MiMusica.ipa" Payload
+    artifacts:
+      - MiMusica.ipa
