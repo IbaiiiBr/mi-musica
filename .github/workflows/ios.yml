@@ -2,7 +2,13 @@
 name: Compilar app iPhone
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Mac de GitHub a usar (si uno no arranca, probar otro)"
+        default: "macos-15-intel"
+        type: choice
+        options: [macos-15-intel, macos-26-intel, macos-15, macos-latest]
   push:
     paths:
       - "ios-shell/**"
@@ -11,7 +17,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -29,6 +35,14 @@ jobs:
           xcodebuild -project MiMusica.xcodeproj -scheme MiMusica -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Comprobar datos basicos de la app (Info.plist)
+        run: |
+          plutil -p ios-shell/build/Build/Products/Release-iphoneos/MiMusica.app/Info.plist
+          for k in CFBundleExecutable CFBundleIdentifier CFBundlePackageType UIBackgroundModes PlayerURL; do
+            /usr/libexec/PlistBuddy -c "Print :$k" ios-shell/build/Build/Products/Release-iphoneos/MiMusica.app/Info.plist > /dev/null || { echo "FALTA $k"; exit 1; }
+          done
+          ls ios-shell/build/Build/Products/Release-iphoneos/MiMusica.app/player-web
 
       - name: Empaquetar .ipa
         run: |
