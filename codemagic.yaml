@@ -5,6 +5,8 @@ workflows:
     name: Compilar app iPhone
     instance_type: mac_mini_m2
     max_build_duration: 30
+    environment:
+      xcode: 26.4   # la de por defecto (27.2) tenia cola larga; otra version usa otro grupo de Macs
     scripts:
       - name: Instalar XcodeGen
         script: brew install xcodegen
