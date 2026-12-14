@@ -3,3 +3,5 @@ __pycache__/
 *.ipa
 .env
 tools/cache/
+instaladores/
+build-ipa/
