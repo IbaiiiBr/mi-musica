@@ -9,10 +9,6 @@ on:
       - "player-web/**"
       - ".github/workflows/ios.yml"
 
-concurrency:
-  group: ios-build
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: macos-latest
