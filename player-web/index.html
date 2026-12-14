@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Mi música</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="app">
+    <header>
+      <h1>Mi música <small>prueba</small></h1>
+      <div class="toggles">
+        <button id="btnMix" class="toggle" aria-pressed="true">Mezclas</button>
+        <button id="btnShuffle" class="toggle" aria-pressed="false">Aleatorio</button>
+      </div>
+    </header>
+
+    <ol id="list"></ol>
+
+    <section id="now">
+      <img id="cover" alt="">
+      <div class="meta">
+        <div id="nowTitle">—</div>
+        <div id="nowArtist"></div>
+        <div id="nowState" class="state"></div>
+      </div>
+      <div class="progress"><div id="bar"></div></div>
+      <div class="controls">
+        <button id="btnPrev" aria-label="Anterior">⏮</button>
+        <button id="btnPlay" aria-label="Play/Pausa">▶</button>
+        <button id="btnNext" aria-label="Siguiente">⏭</button>
+      </div>
+    </section>
+
+    <!-- Dos reproductores de YouTube: uno suena, el otro prepara la siguiente canción -->
+    <div id="decks">
+      <div class="deck"><div id="deckA"></div></div>
+      <div class="deck"><div id="deckB"></div></div>
+    </div>
+    <pre id="log"></pre>
+  </main>
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

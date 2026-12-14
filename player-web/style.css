@@ -1,0 +1,25 @@
+:root { --bg:#0e0e12; --card:#1a1a22; --fg:#f2f2f5; --dim:#9a9aa8; --acc:#1ed760; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font-family:-apple-system, system-ui, sans-serif; }
+#app { max-width:520px; margin:0 auto; padding:env(safe-area-inset-top) 16px 16px; }
+header { display:flex; justify-content:space-between; align-items:center; }
+h1 { font-size:22px; } h1 small { color:var(--dim); font-size:12px; font-weight:400; }
+.toggle { background:var(--card); color:var(--dim); border:0; border-radius:16px; padding:6px 12px; }
+.toggle[aria-pressed="true"] { color:#000; background:var(--acc); }
+#list { list-style:none; padding:0; margin:0 0 16px; }
+#list li { display:flex; gap:10px; align-items:center; padding:8px; border-radius:8px; cursor:pointer; }
+#list li.playing { background:var(--card); color:var(--acc); }
+#list img { width:44px; height:44px; border-radius:4px; object-fit:cover; }
+#list .a { color:var(--dim); font-size:13px; }
+#now { background:var(--card); border-radius:14px; padding:16px; text-align:center; }
+#cover { width:100%; max-width:280px; aspect-ratio:1; object-fit:cover; border-radius:10px; }
+#nowTitle { font-weight:700; margin-top:10px; } #nowArtist { color:var(--dim); }
+.state { color:var(--acc); font-size:12px; min-height:16px; }
+.progress { height:4px; background:#333; border-radius:2px; margin:12px 0; }
+#bar { height:100%; width:0; background:var(--fg); border-radius:2px; }
+.controls button { background:none; border:0; color:var(--fg); font-size:32px; margin:0 14px; }
+/* YouTube exige reproductores visibles de al menos 200x200; en la prueba se muestran pequeños abajo */
+#decks { display:flex; gap:8px; margin-top:16px; }
+.deck { width:200px; height:200px; }
+.deck iframe { width:200px; height:200px; }
+#log { font-size:10px; color:var(--dim); white-space:pre-wrap; max-height:200px; overflow:auto; }

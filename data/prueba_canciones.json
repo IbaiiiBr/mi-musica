@@ -1,0 +1,10 @@
+[
+  {"artist": "Daddy Yankee", "title": "Gasolina", "year": 2004},
+  {"artist": "Don Omar", "title": "Danza Kuduro", "featuring": ["Lucenzo"], "year": 2010},
+  {"artist": "J Balvin", "title": "Mi Gente", "featuring": ["Willy William"], "year": 2017},
+  {"artist": "Bad Bunny", "title": "Dákiti", "featuring": ["Jhayco"], "year": 2020},
+  {"artist": "Daddy Yankee", "title": "Con Calma", "featuring": ["Snow"], "year": 2019},
+  {"artist": "Farruko", "title": "Pepas", "year": 2021},
+  {"artist": "Myke Towers", "title": "LALA", "year": 2023},
+  {"artist": "Feid", "title": "Normal", "year": 2022}
+]

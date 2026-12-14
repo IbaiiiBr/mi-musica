@@ -1,0 +1,233 @@
+[
+  {
+    "id": "daddy-yankee-gasolina",
+    "title": "Gasolina",
+    "artist": "Daddy Yankee",
+    "featuring": [],
+    "year": 2004,
+    "duration": 193,
+    "source": {
+      "type": "youtube",
+      "videoId": "aZmHDSZgyes",
+      "videoTitle": "Daddy Yankee | Gasolina - Barrio Fino (Bonus Track Version) (Audio Oficial)",
+      "channel": "Daddy Yankee"
+    },
+    "structure": {
+      "vocalStart": 0.92,
+      "vocalEnd": 178.38,
+      "chorusStarts": [
+        10.61,
+        13.15,
+        133.28,
+        135.64
+      ],
+      "chorusLine": "Zúmbale mambo pa que mis gata' prendan los motore",
+      "outroLength": 14.6
+    },
+    "lrclibId": 40049803,
+    "review": []
+  },
+  {
+    "id": "don-omar-danza-kuduro",
+    "title": "Danza Kuduro",
+    "artist": "Don Omar",
+    "featuring": [
+      "Lucenzo"
+    ],
+    "year": 2010,
+    "duration": 236,
+    "source": {
+      "type": "youtube",
+      "videoId": "7zp1TbLFPp8",
+      "videoTitle": "Don Omar - Danza Kuduro ft. Lucenzo",
+      "channel": "Don Omar"
+    },
+    "structure": {
+      "vocalStart": 40.33,
+      "vocalEnd": 231.17,
+      "chorusStarts": [
+        51.91,
+        67.12,
+        141.55,
+        156.45,
+        215.79
+      ],
+      "chorusLine": "La mano arriba, cintura sola",
+      "outroLength": 4.8
+    },
+    "lrclibId": 6556352,
+    "review": []
+  },
+  {
+    "id": "j-balvin-mi-gente",
+    "title": "Mi Gente",
+    "artist": "J Balvin",
+    "featuring": [
+      "Willy William"
+    ],
+    "year": 2017,
+    "duration": 186,
+    "source": {
+      "type": "youtube",
+      "videoId": "wnJ6LuUFpMo",
+      "videoTitle": "J Balvin, Willy William - Mi Gente (Official Video)",
+      "channel": "J Balvin y Willy William"
+    },
+    "structure": {
+      "vocalStart": 9.2,
+      "vocalEnd": 173.13,
+      "chorusStarts": [
+        18.07,
+        26.17
+      ],
+      "chorusLine": "Toda mi gente se mueve",
+      "outroLength": 12.9
+    },
+    "lrclibId": 33177232,
+    "review": []
+  },
+  {
+    "id": "bad-bunny-dákiti",
+    "title": "Dákiti",
+    "artist": "Bad Bunny",
+    "featuring": [
+      "Jhayco"
+    ],
+    "year": 2020,
+    "duration": 214,
+    "source": {
+      "type": "youtube",
+      "videoId": "TmKh7lAwnBI",
+      "videoTitle": "BAD BUNNY x JHAY CORTEZ - DÁKITI (Video Oficial)",
+      "channel": "Bad Bunny"
+    },
+    "structure": {
+      "vocalStart": 16.13,
+      "vocalEnd": 172.4,
+      "chorusStarts": [
+        29.12,
+        151.12
+      ],
+      "chorusLine": "¿Y de nosotros quién va a hablar, si no nos dejamos ver?",
+      "outroLength": 41.6
+    },
+    "lrclibId": 19959910,
+    "review": []
+  },
+  {
+    "id": "daddy-yankee-con-calma",
+    "title": "Con Calma",
+    "artist": "Daddy Yankee",
+    "featuring": [
+      "Snow"
+    ],
+    "year": 2019,
+    "duration": 211,
+    "source": {
+      "type": "youtube",
+      "videoId": "DiItGE3eAyQ",
+      "videoTitle": "Daddy Yankee & Snow - Con Calma (Video Oficial)",
+      "channel": "Daddy Yankee"
+    },
+    "structure": {
+      "vocalStart": 16.09,
+      "vocalEnd": 209.07,
+      "chorusStarts": [
+        43.75,
+        53.26,
+        87.77,
+        97.76,
+        133.23,
+        143.41,
+        197.09,
+        202.96
+      ],
+      "chorusLine": "Con calma, yo quiero ver cómo ella lo menea",
+      "outroLength": 1.9
+    },
+    "lrclibId": 18447882,
+    "review": []
+  },
+  {
+    "id": "farruko-pepas",
+    "title": "Pepas",
+    "artist": "Farruko",
+    "featuring": [],
+    "year": 2021,
+    "duration": 288,
+    "source": {
+      "type": "youtube",
+      "videoId": "kcYS_cUwr-8",
+      "videoTitle": "Farruko - Pepas (Audio)",
+      "channel": "Farruko"
+    },
+    "structure": {
+      "vocalStart": 7.5,
+      "vocalEnd": 285.82,
+      "chorusStarts": [
+        44.27,
+        51.92,
+        214.38,
+        222.27
+      ],
+      "chorusLine": "Pepa y agua pa' la seca",
+      "outroLength": 2.2
+    },
+    "lrclibId": 3057020,
+    "review": []
+  },
+  {
+    "id": "myke-towers-lala",
+    "title": "LALA",
+    "artist": "Myke Towers",
+    "featuring": [],
+    "year": 2023,
+    "duration": 198,
+    "source": {
+      "type": "youtube",
+      "videoId": "BVdngsy95mY",
+      "videoTitle": "Myke Towers - Lala (Video Oficial)",
+      "channel": "Myke Towers"
+    },
+    "structure": {
+      "vocalStart": 0.0,
+      "vocalEnd": 173.74,
+      "chorusStarts": [
+        30.53,
+        82.63
+      ],
+      "chorusLine": "Tú quieres, mami (la-la, la-la, la-la, la-la)",
+      "outroLength": 24.3
+    },
+    "lrclibId": 13572373,
+    "review": []
+  },
+  {
+    "id": "feid-normal",
+    "title": "Normal",
+    "artist": "Feid",
+    "featuring": [],
+    "year": 2022,
+    "duration": 171,
+    "source": {
+      "type": "youtube",
+      "videoId": "oD5f55ohsc4",
+      "videoTitle": "Feid - Normal (Official Video)",
+      "channel": "Feid"
+    },
+    "structure": {
+      "vocalStart": 12.65,
+      "vocalEnd": 157.68,
+      "chorusStarts": [
+        38.67,
+        61.16,
+        117.7,
+        140.05
+      ],
+      "chorusLine": "Y se te sale mi nombre",
+      "outroLength": 13.3
+    },
+    "lrclibId": 38678978,
+    "review": []
+  }
+]
