@@ -1,0 +1,33 @@
+# Definicion del proyecto de Xcode (se genera en la nube con XcodeGen; no hace falta Mac).
+name: MiMusica
+options:
+  bundleIdPrefix: com.mimusica
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  MiMusica:
+    type: application
+    platform: iOS
+    sources: [App]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Mi música
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIBackgroundModes: [audio]
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Direccion del reproductor web (se rellena cuando este publicado).
+        PlayerURL: "https://CAMBIAR.github.io/mi-musica/?v=1"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.mimusica.app
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+    scheme: {}

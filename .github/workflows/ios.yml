@@ -1,0 +1,43 @@
+# Compila la app de iPhone en un Mac de GitHub (gratis) y deja el archivo .ipa para descargar.
+name: Compilar app iPhone
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths:
+      - "ios-shell/**"
+      - ".github/workflows/ios.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar proyecto de Xcode
+        working-directory: ios-shell
+        run: xcodegen generate
+
+      - name: Compilar (sin firmar; se firma al instalar en el iPhone)
+        working-directory: ios-shell
+        run: |
+          xcodebuild -project MiMusica.xcodeproj -scheme MiMusica -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Empaquetar .ipa
+        run: |
+          cd ios-shell/build/Build/Products/Release-iphoneos
+          mkdir -p Payload
+          cp -R MiMusica.app Payload/
+          zip -qr "$GITHUB_WORKSPACE/MiMusica.ipa" Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MiMusica-ipa
+          path: MiMusica.ipa
+          retention-days: 30

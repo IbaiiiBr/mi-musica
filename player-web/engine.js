@@ -11,10 +11,18 @@
   const TEST = new URLSearchParams(location.search).has("test");
   const TICK_MS = 100;
 
+  const NATIVE = () => !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.native);
   const events = [];
+  // Registro persistente (sobrevive a cerrar la app) para diagnosticar las pruebas en el iPhone.
+  const LOG_KEY = "mimusica.log";
   function log(type, data) {
-    const e = { t: Math.round(performance.now()), type, ...data };
+    const e = { t: Math.round(performance.now()), at: new Date().toLocaleTimeString("es-ES"), type, ...data };
     events.push(e);
+    try {
+      const stored = JSON.parse(localStorage.getItem(LOG_KEY) || "[]");
+      stored.push(e);
+      localStorage.setItem(LOG_KEY, JSON.stringify(stored.slice(-300)));
+    } catch (_) { /* almacenamiento lleno o no disponible */ }
     const el = document.getElementById("log");
     if (el) el.textContent = events.slice(-40).map(x => JSON.stringify(x)).join("\n");
   }
@@ -117,6 +125,7 @@
       if (this.playing) decks.forEach(d => d.player.pauseVideo()); else decks.forEach(d => d.player.playVideo());
       this.playing = !this.playing;
       log(this.playing ? "resume" : "pause", {});
+      this._sendNowPlaying();
       this.onChange();
     },
     next() {
@@ -144,7 +153,7 @@
 
     _tick() {
       if (!this.playing || this.index < 0) return;
-      const d = this.deck, pos = this.position();
+      const pos = this.position();
       if (this.transition) return this._stepTransition();
       if (this.plan && pos >= this.plan.startAt) this._startTransition();
     },
@@ -214,7 +223,46 @@
       if (deck === this.deck && this.playing) this.next();
     },
 
+    // Ordenes de la pantalla bloqueada / auriculares (llegan desde la app nativa).
+    remote(cmd, arg) {
+      log("remote", { cmd, arg });
+      if (cmd === "play" && !this.playing) this.toggle();
+      else if (cmd === "pause" && this.playing) this.toggle();
+      else if (cmd === "toggle") this.toggle();
+      else if (cmd === "next") this.next();
+      else if (cmd === "prev") this.prev();
+      else if (cmd === "seek" && typeof arg === "number") { this._cancelTransition(); this.deck.player.seekTo(arg, true); }
+      this._sendNowPlaying();
+    },
+
+    // Avisos de la app nativa: segundo plano, primer plano, llamadas, etc.
+    nativeLifecycle(evt, shouldResume) {
+      log("lifecycle", { evt, playing: this.playing, state: this.deck.player.getPlayerState() });
+      if ((evt === "background" || (evt === "interruption-ended" && shouldResume)) && this.playing) {
+        // Si iOS ha pausado el video al bloquear, lo reanudamos.
+        [300, 1000, 2500].forEach(ms => setTimeout(() => {
+          const st = this.deck.player.getPlayerState();
+          if (this.playing && st === YT.PlayerState.PAUSED) {
+            log("auto-resume", { afterMs: ms });
+            this.deck.player.playVideo();
+            if (this.transition) this.transition.to.player.playVideo();
+          }
+        }, ms));
+      }
+    },
+
+    _sendNowPlaying() {
+      const s = this.current();
+      if (!s || !NATIVE()) return;
+      window.webkit.messageHandlers.native.postMessage({
+        type: "nowPlaying", title: s.title, artist: [s.artist, ...(s.featuring || [])].join(", "),
+        duration: s.duration, position: this.position(), playing: this.playing,
+        artwork: s.cover || `https://i.ytimg.com/vi/${s.source.videoId}/hqdefault.jpg`,
+      });
+    },
+
     _updateMediaSession() {
+      this._sendNowPlaying();
       const s = this.current();
       if (!s || !("mediaSession" in navigator)) return;
       navigator.mediaSession.metadata = new MediaMetadata({
