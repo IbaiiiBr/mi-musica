@@ -21,7 +21,7 @@ targets:
         UIViewControllerBasedStatusBarAppearance: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         # Direccion del reproductor web (se rellena cuando este publicado).
-        PlayerURL: "https://CAMBIAR.github.io/mi-musica/?v=1"
+        PlayerURL: "https://ibaiiibr.github.io/mi-musica/"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mimusica.app
