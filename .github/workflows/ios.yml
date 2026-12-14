@@ -9,6 +9,9 @@ on:
         default: "macos-15-intel"
         type: choice
         options: [macos-15-intel, macos-26-intel, macos-15, macos-latest]
+  # Reintento automatico cada 2 horas mientras GitHub no tenga Macs libres (quitar cuando compile).
+  schedule:
+    - cron: "17 */2 * * *"
   push:
     paths:
       - "ios-shell/**"
