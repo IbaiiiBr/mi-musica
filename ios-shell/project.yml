@@ -8,7 +8,12 @@ targets:
   MiMusica:
     type: application
     platform: iOS
-    sources: [App]
+    sources:
+      - path: App
+      # El reproductor web va dentro de la app (carpeta "player-web" en el paquete).
+      - path: ../player-web
+        type: folder
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
@@ -20,8 +25,11 @@ targets:
         UIStatusBarStyle: UIStatusBarStyleLightContent
         UIViewControllerBasedStatusBarAppearance: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        # Direccion del reproductor web (se rellena cuando este publicado).
-        PlayerURL: "https://ibaiiibr.github.io/mi-musica/"
+        # "local": el reproductor va dentro de la app y se sirve en http://localhost (sin anuncios
+        # en las pruebas). Tambien puede ser una direccion web, p. ej. https://ibaiiibr.github.io/mi-musica/
+        PlayerURL: "local"
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mimusica.app

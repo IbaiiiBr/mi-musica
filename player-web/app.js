@@ -1,7 +1,19 @@
 // Interfaz de la prueba: lista de canciones, reproductor y botones.
 (async function () {
   const $ = id => document.getElementById(id);
-  const songs = await (await fetch("library.json")).json();
+  // Dentro de la app del iPhone, la lista se descarga de GitHub para poder anadir canciones
+  // sin reinstalar la app. Si no hay conexion, se usa la copia que va dentro de la app.
+  const REMOTE_LIBRARY = "https://ibaiiibr.github.io/mi-musica/library.json";
+  async function loadLibrary() {
+    if (window.__NATIVE__) {
+      try {
+        const r = await fetch(REMOTE_LIBRARY, { cache: "no-store" });
+        if (r.ok) return await r.json();
+      } catch (_) { /* sin conexion: copia local */ }
+    }
+    return (await fetch("library.json")).json();
+  }
+  const songs = await loadLibrary();
   const cover = s => s.cover || `https://i.ytimg.com/vi/${s.source.videoId}/hqdefault.jpg`;
   const artists = s => [s.artist, ...(s.featuring || [])].join(", ");
 

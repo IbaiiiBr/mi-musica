@@ -40,10 +40,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler, WKNa
         if #available(iOS 16.4, *) { webView.isInspectable = true }
         view.addSubview(webView)
 
-        let urlString = (Bundle.main.object(forInfoDictionaryKey: "PlayerURL") as? String) ?? ""
-        if let url = URL(string: urlString) {
-            webView.load(URLRequest(url: url))
-        }
+        loadPlayer()
 
         setupRemoteCommands()
 
@@ -54,6 +51,52 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler, WKNa
                        name: UIApplication.willEnterForegroundNotification, object: nil)
         nc.addObserver(self, selector: #selector(audioInterruption(_:)),
                        name: AVAudioSession.interruptionNotification, object: nil)
+    }
+
+    // MARK: - Carga del reproductor
+
+    private static let localPort: UInt16 = 8765
+    private var server: LocalServer?
+
+    private var playerMode: String {
+        (Bundle.main.object(forInfoDictionaryKey: "PlayerURL") as? String) ?? "local"
+    }
+
+    private func loadPlayer() {
+        if playerMode == "local" {
+            guard let root = Bundle.main.resourceURL?.appendingPathComponent("player-web") else { return }
+            let server = LocalServer(root: root, port: PlayerViewController.localPort)
+            server.start()
+            self.server = server
+            playerURL = URL(string: "http://localhost:\(PlayerViewController.localPort)/index.html")
+            // Pequena espera para que el servidor este escuchando antes de cargar la pagina.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+                guard let self = self, let url = self.playerURL else { return }
+                self.webView.load(URLRequest(url: url))
+            }
+        } else if let url = URL(string: playerMode) {
+            playerURL = url
+            webView.load(URLRequest(url: url))
+        }
+    }
+
+    private var playerURL: URL?
+    private var loadRetries = 0
+
+    // Si la pagina no carga (p. ej. el servidor aun no estaba listo), se reintenta hasta 5 veces.
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        NSLog("[MiMusica] Fallo al cargar el reproductor: \(error)")
+        guard loadRetries < 5, let url = playerURL else { return }
+        loadRetries += 1
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            guard let self = self else { return }
+            if self.playerMode == "local", self.server?.isRunning != true { self.server?.start() }
+            self.webView.load(URLRequest(url: url))
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loadRetries = 0
     }
 
     // MARK: - Mensajes de la pagina -> nativo
@@ -124,6 +167,7 @@ final class PlayerViewController: UIViewController, WKScriptMessageHandler, WKNa
     }
 
     @objc private func willEnterForeground() {
+        if playerMode == "local", server?.isRunning != true { server?.start() }
         js("window.engine && engine.nativeLifecycle('foreground')")
     }
 
