@@ -5,3 +5,6 @@ __pycache__/
 tools/cache/
 instaladores/
 build-ipa/
+
+# Cache de YouTube Music (se regenera con tools/recolectar.py)
+data/cache/
