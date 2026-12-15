@@ -50,6 +50,8 @@
     font-size:19px; font-weight:800; font-family:inherit; }
   .capa .secundario { background:none; border:0; color:var(--acento); font-size:15px; font-family:inherit; }
   .aviso { background:#2a2214; color:#f0d9a8 !important; border-radius:12px; padding:10px 14px; font-size:13px !important; }
+  .toast { position:fixed; left:14px; right:14px; bottom:calc(150px + env(safe-area-inset-bottom)); background:#2a2214; color:#f0d9a8;
+    border-radius:12px; padding:12px 14px; font-size:14px; line-height:1.4; z-index:4; box-shadow:0 8px 30px #000a; }
   .oculto { display:none !important; }
 </style>
 </head>
@@ -75,6 +77,7 @@
     <button id="si" disabled>AÑADIR</button>
   </div>
 </main>
+<div class="toast oculto" id="aviso"></div>
 <footer>
   <button id="deshacer" disabled>↶ Deshacer la última</button>
   <button id="enviar">Enviar mis elecciones</button>
@@ -84,8 +87,11 @@
   <h1>Elegir canciones</h1>
   <p id="textoInicio">Cargando las candidatas…</p>
   <p class="aviso oculto" id="avisoInicio">Consejo: para que el iPhone no borre tu progreso si pasas días sin entrar,
-    añade esta página a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y úsala siempre desde ese icono.</p>
+    añade esta página a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y úsala siempre desde ese icono.
+    Lo que guardes en Safari y lo que guardes en el icono van por separado. No uses navegación privada.</p>
   <button class="principal oculto" id="empezar">Empezar</button>
+  <button class="secundario oculto" id="recuperarBtn">¿Perdiste tu progreso? Recuperar desde un archivo</button>
+  <input type="file" id="recuperarArchivo" accept=".json,application/json" class="oculto">
 </div>
 <div class="capa oculto" id="fin">
   <h1>¡Has visto todas!</h1>
@@ -137,12 +143,29 @@ function prepararSiguientes() {
 }
 
 function guardar() {
-  try { localStorage.setItem(CLAVE, JSON.stringify(estado)); }
-  catch (e) { $("estado").textContent = "⚠ No se pudo guardar el progreso"; }
+  const txt = JSON.stringify(estado);
+  try {
+    localStorage.setItem(CLAVE, txt);
+    localStorage.setItem(CLAVE + "-copia", txt);         // segunda copia por si una se estropea
+    return true;
+  } catch (e) {
+    $("estado").textContent = "⚠ No se pudo guardar el progreso. ¿Estás en navegación privada?";
+    return false;
+  }
+}
+function leerClave(k) {
+  const txt = localStorage.getItem(k);
+  if (!txt) return null;
+  try { const e = JSON.parse(txt); if (e && e.decisiones && typeof e.decisiones === "object") return e; } catch (e) {}
+  // dañada: se aparta (no se borra) para no perderla nunca
+  try { localStorage.setItem(k + "-danada-" + Date.now(), txt); } catch (e) {}
+  return null;
 }
 function cargarEstado() {
-  try { const e = JSON.parse(localStorage.getItem(CLAVE)); if (e && e.decisiones) return e; } catch (e) {}
-  return { orden: null, decisiones: {} };
+  const a = leerClave(CLAVE), b = leerClave(CLAVE + "-copia");
+  const n = (e) => (e ? Object.keys(e.decisiones).length : -1);
+  const mejor = n(a) >= n(b) ? a : b;                     // la que tenga más decisiones
+  return mejor || { orden: null, decisiones: {} };
 }
 function mezclar(arr) {
   const a = arr.slice();
@@ -206,12 +229,41 @@ audio.addEventListener("timeupdate", () => { if (audio.duration) $("tiempo").sty
 
 function decidir(v) {
   if (!actual) return;
-  estado.decisiones[actual.id] = { v, t: Date.now() };
+  estado.decisiones[actual.id] = { v, t: Date.now(), n: siguienteN() };
   guardar();
+  const n = Object.keys(estado.decisiones).length;
+  if (n % 100 === 0) avisar(`Llevas ${n}. Para ir sobre seguro, guarda una copia: "Enviar mis elecciones" → Guardar en Archivos.`);
   mostrar();
 }
+function avisar(texto) {
+  $("aviso").textContent = texto; $("aviso").classList.remove("oculto");
+  clearTimeout(avisar.reloj); avisar.reloj = setTimeout(() => $("aviso").classList.add("oculto"), 9000);
+}
+// --- recuperar desde el archivo de "Enviar mis elecciones" ---
+async function recuperar(archivo) {
+  try {
+    const j = JSON.parse(await archivo.text());
+    if (!j.decisiones || typeof j.decisiones !== "object") throw new Error("no es un archivo de elecciones");
+    let nuevas = 0;
+    for (const [id, d] of Object.entries(j.decisiones)) {
+      if (!d || (d.v !== "si" && d.v !== "no")) continue;
+      const mia = estado.decisiones[id];
+      if (!mia || (d.t || 0) > (mia.t || 0)) { estado.decisiones[id] = { v: d.v, t: d.t || Date.now(), n: d.n || 0 }; nuevas++; }
+    }
+    guardar();
+    const vistas = contadores();
+    $("textoInicio").textContent = `Recuperadas ${nuevas} decisiones. Llevas ${vistas} de ${candidatas.length} vistas y ${anadidas().length} añadidas.`;
+  } catch (e) {
+    $("textoInicio").textContent = "No se pudo recuperar: " + e.message;
+  }
+}
+function siguienteN() {                    // número de orden de cada decisión (no depende de la hora)
+  let m = 0;
+  for (const d of Object.values(estado.decisiones)) if ((d.n || 0) > m) m = d.n;
+  return m + 1;
+}
 function deshacer() {
-  const ult = Object.entries(estado.decisiones).sort((a, b) => b[1].t - a[1].t)[0];
+  const ult = Object.entries(estado.decisiones).sort((a, b) => (b[1].n || 0) - (a[1].n || 0) || b[1].t - a[1].t)[0];
   if (!ult) return;
   delete estado.decisiones[ult[0]];
   // la deshecha vuelve a ser la siguiente
@@ -221,7 +273,7 @@ function deshacer() {
   mostrar();
 }
 async function enviar() {
-  const si = anadidas().sort((a, b) => a[1].t - b[1].t).map(([id]) => porId[id]);
+  const si = anadidas().sort((a, b) => (a[1].n || 0) - (b[1].n || 0) || a[1].t - b[1].t).map(([id]) => porId[id]);
   const datos = {
     creado: new Date().toISOString(),
     vistas: contadores(), total: candidatas.length,
@@ -249,7 +301,8 @@ async function arrancar() {
     estado = cargarEstado();
     const conocidas = new Set(estado.orden || []);
     const nuevas = candidatas.map((x) => x.id).filter((id) => !conocidas.has(id));
-    if (!estado.orden || nuevas.length) { estado.orden = (estado.orden || []).concat(mezclar(nuevas)); guardar(); }
+    if (!estado.orden || nuevas.length) estado.orden = (estado.orden || []).concat(mezclar(nuevas));
+    guardar();                             // deja las dos copias iguales y sanas nada más abrir
     prepararSiguientes();                  // tener listo el audio de las primeras antes de "Empezar"
     const vistas = contadores();
     $("textoInicio").textContent = vistas
@@ -258,6 +311,7 @@ async function arrancar() {
     const enPantallaInicio = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
     if (!enPantallaInicio) $("avisoInicio").classList.remove("oculto");
     $("empezar").classList.remove("oculto");
+    $("recuperarBtn").classList.remove("oculto");
   } catch (err) {
     $("textoInicio").textContent = "No se pudieron cargar las candidatas. Comprueba la conexión y recarga. (" + err + ")";
   }
@@ -275,6 +329,9 @@ $("caja").onclick = () => sonar();
 $("deshacer").onclick = deshacer;
 $("enviar").onclick = enviar;
 $("enviarFin").onclick = enviar;
+$("recuperarBtn").onclick = () => $("recuperarArchivo").click();
+$("recuperarArchivo").onchange = (e) => { if (e.target.files[0]) recuperar(e.target.files[0]); e.target.value = ""; };
+$("aviso").onclick = () => $("aviso").classList.add("oculto");
 $("cerrarFin").onclick = () => $("fin").classList.add("oculto");
 document.addEventListener("keydown", (e) => {
   if (!$("inicio").classList.contains("oculto")) return;
