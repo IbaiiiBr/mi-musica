@@ -15,7 +15,7 @@ import time
 from ytmusicapi import YTMusic
 
 CACHE = "data/cache"
-TOP = 60          # canciones por artista de las que se mira el álbum
+TOP = 120         # canciones por artista de las que se mira el álbum
 PAUSA = 0.25
 
 
@@ -65,7 +65,7 @@ def main():
     artistas = json.load(open("data/artistas.json", encoding="utf-8"))
     vistos = set()
     for n, a in enumerate(artistas, 1):
-        if a.get("mismo_canal_que") or a["id"] in vistos:
+        if a.get("mismo_canal_que") or a.get("excluido") or a["id"] in vistos:
             continue
         vistos.add(a["id"])
         ruta = f"{CACHE}/artista_{a['id']}.json"

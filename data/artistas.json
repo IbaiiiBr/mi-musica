@@ -46,7 +46,9 @@
     "B10",
     "UCG1pU_XmT5WoFqS5RRZbSyw"
    ]
-  ]
+  ],
+  "excluido": true,
+  "motivo": "El usuario lo quita (15/12/2026): el encontrado es un rapero frances"
  },
  {
   "nombre": "Almighty",
@@ -281,7 +283,7 @@
  {
   "nombre": "Cano",
   "id": "UC47k7qXysCBKeaYfc1zmkIA",
-  "encontrado": "Natanael Cano (provisional, confirmar)",
+  "encontrado": "Natanael Cano",
   "exacto": true,
   "otros": [
    [
@@ -301,7 +303,8 @@
     "UCrKpwqf0PL1OYphexZsgPrg"
    ]
   ],
-  "revisado_a_mano": true
+  "revisado_a_mano": true,
+  "confirmado_por_usuario": "2026-12-15"
  },
  {
   "nombre": "Chencho Corleone",
@@ -1417,5 +1420,29 @@
     "UC5W6kvA9ejo6nMIsZJkMU8A"
    ]
   ]
+ },
+ {
+  "nombre": "Wisin & Yandel",
+  "id": "UCJ0-R-v3CaJNYMqfp9tivqA",
+  "encontrado": "Wisin & Yandel",
+  "exacto": true,
+  "cuentaComo": [
+   "Wisin",
+   "Yandel"
+  ],
+  "revisado_a_mano": true,
+  "nota": "canal del duo; cuenta para Wisin y Yandel"
+ },
+ {
+  "nombre": "Héctor & Tito",
+  "id": "UCtzdpN7r8sD8L18phYR2M5A",
+  "encontrado": "Hector & Tito",
+  "exacto": true,
+  "cuentaComo": [
+   "Héctor El Father",
+   "Tito El Bambino"
+  ],
+  "revisado_a_mano": true,
+  "nota": "canal del duo; cuenta para Hector y Tito"
  }
 ]

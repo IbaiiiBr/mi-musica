@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Elegir">
+<meta name="theme-color" content="#0f0f12">
+<meta name="robots" content="noindex">
+<title>Elegir canciones</title>
+<style>
+  :root { --fondo:#0f0f12; --texto:#f2f2f4; --suave:#9a9aa6; --si:#1fbf6b; --no:#e5484d; --acento:#f5a524; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; height:100%; background:var(--fondo); color:var(--texto);
+    font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; touch-action:manipulation; }
+  body { display:flex; flex-direction:column; min-height:100dvh;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  header { display:flex; justify-content:space-between; padding:12px 18px 0; font-size:14px; color:var(--suave); }
+  header b { color:var(--texto); font-variant-numeric:tabular-nums; }
+  .barra { height:5px; background:#2a2a33; border-radius:3px; margin:10px 18px 0; overflow:hidden; }
+  .barra > div { height:100%; width:0; background:var(--si); transition:width .3s; }
+  main { flex:1; display:flex; flex-direction:column; align-items:center; gap:14px; padding:16px 18px 10px; }
+  .portada { position:relative; width:min(82vw,46dvh,380px); aspect-ratio:1; border-radius:14px; overflow:hidden;
+    background:#24242c; box-shadow:0 12px 40px #0009; cursor:pointer; }
+  .portada img { width:100%; height:100%; object-fit:cover; display:block; }
+  .estado { position:absolute; left:10px; bottom:10px; right:10px; display:flex; align-items:center; gap:8px;
+    background:#000b; padding:5px 10px; border-radius:999px; font-size:12px; color:#ddd; width:max-content; max-width:calc(100% - 20px); }
+  .tiempo { position:absolute; left:0; right:0; bottom:0; height:4px; background:#ffffff22; }
+  .tiempo > div { height:100%; width:0; background:var(--acento); }
+  .info { text-align:center; width:100%; }
+  .titulo { font-size:clamp(19px,5.6vw,24px); font-weight:700; line-height:1.2; }
+  .artistas { font-size:16px; color:#d6d6dc; margin-top:5px; }
+  .detalle { font-size:13px; color:var(--suave); margin-top:5px; }
+  .botones { display:flex; gap:14px; width:100%; margin-top:auto; }
+  .botones button { flex:1; border:0; border-radius:18px; padding:24px 0; font-size:19px; font-weight:800;
+    letter-spacing:.4px; color:#fff; transition:transform .08s, filter .15s; font-family:inherit; }
+  .botones button:active { transform:scale(.96); }
+  .botones button:disabled { filter:grayscale(1) brightness(.55); }
+  #no { background:var(--no); } #si { background:var(--si); }
+  footer { display:flex; justify-content:space-between; padding:4px 22px 12px; font-size:13px; }
+  footer button { background:none; border:0; color:var(--acento); font-size:13px; padding:8px 0; font-family:inherit; }
+  footer button:disabled { color:#555; }
+  .capa { position:fixed; inset:0; background:#0f0f12f5; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:16px; text-align:center; padding:24px; z-index:5; }
+  .capa h1 { margin:0; font-size:26px; }
+  .capa p { color:var(--suave); max-width:400px; line-height:1.5; margin:0; font-size:15px; }
+  .capa .principal { background:var(--acento); color:#111; border:0; border-radius:14px; padding:17px 44px;
+    font-size:19px; font-weight:800; font-family:inherit; }
+  .capa .secundario { background:none; border:0; color:var(--acento); font-size:15px; font-family:inherit; }
+  .aviso { background:#2a2214; color:#f0d9a8 !important; border-radius:12px; padding:10px 14px; font-size:13px !important; }
+  .oculto { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span>Añadidas <b id="nAnadidas">0</b> / 200</span>
+  <span>Vistas <b id="nVistas">0</b> de <b id="nTotal">0</b></span>
+</header>
+<div class="barra"><div id="progreso"></div></div>
+<main>
+  <div class="portada" id="caja" title="Toca para volver a escuchar">
+    <img id="portada" alt="">
+    <span class="estado" id="estado">Cargando…</span>
+    <div class="tiempo"><div id="tiempo"></div></div>
+  </div>
+  <div class="info">
+    <div class="titulo" id="titulo"></div>
+    <div class="artistas" id="artistas"></div>
+    <div class="detalle" id="detalle"></div>
+  </div>
+  <div class="botones">
+    <button id="no" disabled>DESCARTAR</button>
+    <button id="si" disabled>AÑADIR</button>
+  </div>
+</main>
+<footer>
+  <button id="deshacer" disabled>↶ Deshacer la última</button>
+  <button id="enviar">Enviar mis elecciones</button>
+</footer>
+
+<div class="capa" id="inicio">
+  <h1>Elegir canciones</h1>
+  <p id="textoInicio">Cargando las candidatas…</p>
+  <p class="aviso oculto" id="avisoInicio">Consejo: para que el iPhone no borre tu progreso si pasas días sin entrar,
+    añade esta página a la pantalla de inicio (Compartir → Añadir a pantalla de inicio) y úsala siempre desde ese icono.</p>
+  <button class="principal oculto" id="empezar">Empezar</button>
+</div>
+<div class="capa oculto" id="fin">
+  <h1>¡Has visto todas!</h1>
+  <p id="textoFin"></p>
+  <button class="principal" id="enviarFin">Enviar mis elecciones</button>
+  <button class="secundario" id="cerrarFin">Volver</button>
+</div>
+
+<audio id="audio" preload="auto" playsinline></audio>
+
+<script>
+const PRUEBA = new URLSearchParams(location.search).has("test");   // ?test=1 -> sin sonido
+const CLAVE = "eleccion-canciones-v1";
+const $ = (id) => document.getElementById(id);
+const audio = $("audio");
+audio.muted = PRUEBA;
+let candidatas = [], porId = {}, estado = { orden: null, decisiones: {} }, actual = null;
+
+// --- Enlaces de audio de Deezer: caducan a los 15 min, se piden en el momento (JSONP) ---
+const enlaces = {};             // deezerId -> {url, t}
+let nJsonp = 0;
+function pedirDeezer(id) {
+  const e = enlaces[id];
+  if (e && e.url && Date.now() - e.t < 10 * 60 * 1000) return Promise.resolve(e.url);
+  if (e && e.promesa) return e.promesa;
+  const promesa = new Promise((resolve, reject) => {
+    const nombre = "__dz" + (++nJsonp);
+    const s = document.createElement("script");
+    const fin = (ok, val) => { delete window[nombre]; s.remove(); clearTimeout(reloj); ok ? resolve(val) : reject(val); };
+    const reloj = setTimeout(() => fin(false, new Error("Deezer no responde")), 9000);
+    window[nombre] = (d) => (d && d.preview) ? (enlaces[id] = { url: d.preview, t: Date.now() }, fin(true, d.preview))
+                                             : fin(false, new Error("sin fragmento"));
+    s.onerror = () => fin(false, new Error("sin conexión con Deezer"));
+    s.src = `https://api.deezer.com/track/${id}?output=jsonp&callback=${nombre}`;
+    document.head.appendChild(s);
+  });
+  enlaces[id] = Object.assign(enlaces[id] || {}, { promesa });
+  promesa.catch(() => {}).finally(() => { if (enlaces[id]) delete enlaces[id].promesa; });
+  return promesa;
+}
+function enlaceListo(c) {             // devuelve el enlace YA si lo tenemos (sin esperar)
+  if (c.preview) return c.preview;
+  const e = c.deezerId && enlaces[c.deezerId];
+  return e && e.url && Date.now() - e.t < 10 * 60 * 1000 ? e.url : null;
+}
+function prepararSiguientes() {
+  const pend = estado.orden.filter((i) => porId[i] && !estado.decisiones[i]).slice(0, 3);
+  for (const id of pend) if (porId[id].deezerId) pedirDeezer(porId[id].deezerId).catch(() => {});
+}
+
+function guardar() {
+  try { localStorage.setItem(CLAVE, JSON.stringify(estado)); }
+  catch (e) { $("estado").textContent = "⚠ No se pudo guardar el progreso"; }
+}
+function cargarEstado() {
+  try { const e = JSON.parse(localStorage.getItem(CLAVE)); if (e && e.decisiones) return e; } catch (e) {}
+  return { orden: null, decisiones: {} };
+}
+function mezclar(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+const anadidas = () => Object.entries(estado.decisiones).filter(([id, d]) => d.v === "si" && porId[id]);
+function contadores() {
+  const vistas = estado.orden.filter((id) => porId[id] && estado.decisiones[id]).length;
+  $("nVistas").textContent = vistas; $("nTotal").textContent = candidatas.length;
+  $("nAnadidas").textContent = anadidas().length;
+  $("progreso").style.width = (100 * vistas / candidatas.length) + "%";
+  $("deshacer").disabled = !Object.keys(estado.decisiones).length;
+  return vistas;
+}
+function mostrar() {
+  contadores();
+  const id = estado.orden.find((i) => porId[i] && !estado.decisiones[i]);
+  if (!id) {
+    actual = null; audio.pause();
+    $("textoFin").textContent = `Has añadido ${anadidas().length} canciones. Pulsa "Enviar mis elecciones" y mándame el archivo por el chat.`;
+    $("fin").classList.remove("oculto");
+    return;
+  }
+  actual = porId[id];
+  $("portada").src = actual.portada || "";
+  $("titulo").textContent = actual.title;
+  $("artistas").textContent = actual.artists.join(", ");
+  $("detalle").textContent = [actual.year,
+    actual.album && actual.album.toLowerCase() !== actual.title.toLowerCase() ? actual.album : null,
+    actual.reproduccionesTexto ? actual.reproduccionesTexto.replace(" plays", "") + " reproducciones en YouTube Music" : null]
+    .filter(Boolean).join(" · ");
+  $("si").disabled = $("no").disabled = false;
+  sonar();
+}
+function reproducir(url) {
+  if (audio.src !== url) audio.src = url;
+  audio.currentTime = 0;
+  $("estado").textContent = "Cargando audio…";
+  const p = audio.play();
+  if (p && p.catch) p.catch(() => { $("estado").textContent = "Toca la portada para escuchar"; });
+}
+function sonar() {                         // se llama desde un toque (necesario en iPhone)
+  $("tiempo").style.width = "0";
+  prepararSiguientes();
+  if (!actual) return;
+  const c = actual;
+  if (!c.preview && !c.deezerId) { audio.pause(); audio.removeAttribute("src"); $("estado").textContent = "Sin fragmento de audio para esta"; return; }
+  const ya = enlaceListo(c);
+  if (ya) return reproducir(ya);           // en el mismo toque: el iPhone lo permite
+  audio.pause();
+  $("estado").textContent = "Cargando audio…";
+  pedirDeezer(c.deezerId).then((url) => { if (actual === c) reproducir(url); })
+    .catch((e) => { if (actual === c) $("estado").textContent = "⚠ " + e.message + " · toca la portada para reintentar"; });
+}
+audio.addEventListener("playing", () => { $("estado").textContent = PRUEBA ? "▶ Sonando (silenciado: modo prueba)" : "▶ Sonando"; });
+audio.addEventListener("waiting", () => { $("estado").textContent = "Cargando audio…"; });
+audio.addEventListener("ended", () => { $("estado").textContent = "Fin del fragmento · toca la portada para repetir"; });
+audio.addEventListener("error", () => { if (actual && actual.preview) $("estado").textContent = "⚠ No se pudo cargar el audio"; });
+audio.addEventListener("timeupdate", () => { if (audio.duration) $("tiempo").style.width = (100 * audio.currentTime / audio.duration) + "%"; });
+
+function decidir(v) {
+  if (!actual) return;
+  estado.decisiones[actual.id] = { v, t: Date.now() };
+  guardar();
+  mostrar();
+}
+function deshacer() {
+  const ult = Object.entries(estado.decisiones).sort((a, b) => b[1].t - a[1].t)[0];
+  if (!ult) return;
+  delete estado.decisiones[ult[0]];
+  // la deshecha vuelve a ser la siguiente
+  estado.orden = [ult[0]].concat(estado.orden.filter((i) => i !== ult[0]));
+  guardar();
+  $("fin").classList.add("oculto");
+  mostrar();
+}
+async function enviar() {
+  const si = anadidas().sort((a, b) => a[1].t - b[1].t).map(([id]) => porId[id]);
+  const datos = {
+    creado: new Date().toISOString(),
+    vistas: contadores(), total: candidatas.length,
+    anadidas: si.map((c) => ({ id: c.id, title: c.title, artists: c.artists, year: c.year })),
+    decisiones: estado.decisiones,
+  };
+  const nombre = `mis-elecciones-${new Date().toISOString().slice(0, 10)}.json`;
+  const archivo = new File([JSON.stringify(datos, null, 1)], nombre, { type: "application/json" });
+  try {
+    if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      await navigator.share({ files: [archivo], title: "Mis elecciones" });
+      return;
+    }
+  } catch (e) { if (e.name === "AbortError") return; }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(archivo); a.download = nombre; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+async function arrancar() {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+    candidatas = await fetch("candidatas.json", { cache: "no-cache" }).then((r) => r.json());
+    porId = Object.fromEntries(candidatas.map((x) => [x.id, x]));
+    estado = cargarEstado();
+    const conocidas = new Set(estado.orden || []);
+    const nuevas = candidatas.map((x) => x.id).filter((id) => !conocidas.has(id));
+    if (!estado.orden || nuevas.length) { estado.orden = (estado.orden || []).concat(mezclar(nuevas)); guardar(); }
+    prepararSiguientes();                  // tener listo el audio de las primeras antes de "Empezar"
+    const vistas = contadores();
+    $("textoInicio").textContent = vistas
+      ? `Llevas ${vistas} de ${candidatas.length} vistas y ${anadidas().length} añadidas. Sigues donde lo dejaste.`
+      : `${candidatas.length} canciones candidatas. Escucharás 30 segundos de cada una y eliges AÑADIR o DESCARTAR.`;
+    const enPantallaInicio = window.navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+    if (!enPantallaInicio) $("avisoInicio").classList.remove("oculto");
+    $("empezar").classList.remove("oculto");
+  } catch (err) {
+    $("textoInicio").textContent = "No se pudieron cargar las candidatas. Comprueba la conexión y recarga. (" + err + ")";
+  }
+}
+$("empezar").onclick = () => {
+  $("inicio").classList.add("oculto");
+  // "desbloquea" el audio del iPhone con este primer toque
+  audio.src = "data:audio/mp3;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjU4Ljc2LjEwMAAAAAAAAAAAAAAA//tQxAADB8AhSmxhIIEVCSiJrDCQBTcu3UrAIwUdkRgQbFAZC1CQEwTJ9mjRvBA4UOLD8nKVOWfh+UlK3z/177OXrfOdKl7pyn3Xf//WreyTRUoAWgBgkOAGbZHBgG1OF6zM82DWbZaUmMBptgQhGjsyYqc9ae9XFz280948NMBWInljyzsNRFLPWdnZGWrddDsjK1unuSrVN9jJsK8KuQtQCtMBjCEtImISdNKJOopIpBFpNSMbIHCSRpRR5iakjTiyzLhchUUBwCgyKiweBv/7UsQbg8isVNoMPMjAAAA0gAAABEVFGmgqK////9bP/6XCykxBTUUzLjEwMKqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq";
+  audio.play().catch(() => {});
+  mostrar();
+};
+$("si").onclick = () => decidir("si");
+$("no").onclick = () => decidir("no");
+$("caja").onclick = () => sonar();
+$("deshacer").onclick = deshacer;
+$("enviar").onclick = enviar;
+$("enviarFin").onclick = enviar;
+$("cerrarFin").onclick = () => $("fin").classList.add("oculto");
+document.addEventListener("keydown", (e) => {
+  if (!$("inicio").classList.contains("oculto")) return;
+  if (e.key === "ArrowRight") decidir("si"); else if (e.key === "ArrowLeft") decidir("no");
+  else if (e.key === " ") { e.preventDefault(); sonar(); }
+});
+arrancar();
+</script>
+</body>
+</html>

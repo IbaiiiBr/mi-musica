@@ -22,6 +22,8 @@ TOTAL = 1000
 MIN_POR_ARTISTA = 8
 ANIO_MIN, ANIO_MAX = 2004, 2026
 DUR_MIN, DUR_MAX = 95, 480
+ANIO_ANTIGUO = 2011          # hasta este año se garantiza un mínimo por año
+MIN_POR_ANIO_ANTIGUO = 15
 
 # Palabras que indican que NO es la versión normal de la canción
 FUERA = re.compile(
@@ -71,11 +73,15 @@ def reproducciones(v):
 
 
 def main(salida):
-    artistas = json.load(open("data/artistas.json", encoding="utf-8"))
+    todos = json.load(open("data/artistas.json", encoding="utf-8"))
+    excluidos = {a["id"] for a in todos if a.get("excluido")}
+    duos = {a["id"]: a["cuentaComo"] for a in todos if a.get("cuentaComo")}
+    artistas = [a for a in todos if not a.get("excluido") and not a.get("cuentaComo")]
     ids_lista = {}                      # id canal -> nombre en la lista del usuario
     for a in artistas:
         if not a.get("mismo_canal_que"):
-            ids_lista[a["id"]] = a["nombre"]
+            ids_lista[a["id"]] = [a["nombre"]]
+    ids_lista.update(duos)
     nombres_lista = {norm(a["nombre"]): a["nombre"] for a in artistas}
 
     albums = {}
@@ -88,6 +94,8 @@ def main(salida):
     descartes = {"sin_album": 0, "anio": 0, "version": 0, "duracion": 0, "sin_reprod": 0}
     for r in glob.glob(f"{CACHE}/artista_*.json"):
         d = json.load(open(r, encoding="utf-8"))
+        if d["id"] in excluidos:
+            continue
         for pos, t in enumerate(d["canciones"]):
             al = albums.get((t.get("album") or {}).get("id"))
             if not al:
@@ -115,10 +123,10 @@ def main(salida):
                 descartes["sin_reprod"] += 1
                 continue
             ids = {a.get("id") for a in t["artists"]} | {a.get("id") for a in al.get("artists", [])}
-            de_lista = sorted({ids_lista[i] for i in ids if i in ids_lista} |
+            de_lista = sorted({n for i in ids if i in ids_lista for n in ids_lista[i]} |
                               {nombres_lista[norm(a["name"])] for a in t["artists"] if norm(a["name"]) in nombres_lista})
             de_lista += sorted(invitados_en_titulo(t["title"], artistas))
-            de_lista.append(d["nombre"])
+            de_lista += duos.get(d["id"], [d["nombre"]])
             thumbs = al.get("thumbnails") or t.get("thumbnails") or []
             filas.append({
                 "id": t["videoId"],
@@ -165,6 +173,15 @@ def main(salida):
             if f["id"] not in ids_final:
                 final.append(f)
                 ids_final.add(f["id"])
+    # mínimo por año para 2004-2011 (lo antiguo tiene menos reproducciones en YouTube Music)
+    for anio in range(ANIO_MIN, ANIO_ANTIGUO + 1):
+        ya = sum(f["year"] == anio for f in final)
+        for f in (x for x in elegidas if x["year"] == anio and x["id"] not in ids_final):
+            if ya >= MIN_POR_ANIO_ANTIGUO:
+                break
+            final.append(f)
+            ids_final.add(f["id"])
+            ya += 1
     for f in elegidas:
         if len(final) >= TOTAL:
             break

@@ -28,14 +28,16 @@ def buscar(c):
     ruta = f"{CACHE}/lrc_{c['id']}.json"
     if os.path.exists(ruta):
         return json.load(open(ruta, encoding="utf-8"))
-    res = []
-    for i in range(3):
+    res = None
+    for i in range(6):
         try:
             res = lrclib_all(c["artists"][0], titulo_limpio(c["title"]))
             break
         except Exception as e:
             print("   fallo LRCLIB:", str(e)[:80], flush=True)
-            time.sleep(3 * (i + 1))
+            time.sleep(15 * (i + 1))          # "demasiadas peticiones": esperar más cada vez
+    if res is None:
+        return None                           # fallo de red: NO se guarda, se reintenta otro día
     buenas = [r for r in res if r.get("syncedLyrics") and r.get("duration")
               and abs(r["duration"] - c["duration"]) <= 3]
     datos = None
@@ -46,7 +48,7 @@ def buscar(c):
         datos = {"lrclibId": mejor["id"], "vocalStart": est.get("vocalStart"),
                  "chorusStarts": est.get("chorusStarts"), "chorusLine": est.get("chorusLine")}
     json.dump(datos, open(ruta, "w", encoding="utf-8"), ensure_ascii=False)
-    time.sleep(0.2)
+    time.sleep(0.6)
     return datos
 
 
