@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Elegir canciones</title>
+<style>
+  :root { --fondo:#0f0f12; --tarjeta:#1b1b21; --texto:#f2f2f4; --suave:#9a9aa6; --si:#1fbf6b; --no:#e5484d; --acento:#f5a524; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--fondo); color:var(--texto);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  body { display:flex; flex-direction:column; align-items:center; }
+  header { width:100%; max-width:560px; padding:16px 20px 0; display:flex; justify-content:space-between; gap:12px; font-size:14px; color:var(--suave); }
+  header b { color:var(--texto); font-variant-numeric:tabular-nums; }
+  .barra { width:100%; max-width:520px; height:6px; background:#2a2a33; border-radius:3px; margin:10px 20px 0; overflow:hidden; }
+  .barra > div { height:100%; width:0; background:var(--si); transition:width .3s; }
+  main { flex:1; width:100%; max-width:560px; padding:18px 20px; display:flex; flex-direction:column; align-items:center; gap:16px; }
+  .portada { position:relative; width:min(78vw,360px); aspect-ratio:1; border-radius:14px; overflow:hidden; background:#24242c; box-shadow:0 12px 40px #0009; }
+  .portada img { width:100%; height:100%; object-fit:cover; display:block; }
+  .portada .estado { position:absolute; left:10px; bottom:10px; background:#000b; padding:4px 10px; border-radius:999px; font-size:12px; color:#ddd; }
+  .video { width:200px; height:113px; border-radius:8px; overflow:hidden; background:#000; pointer-events:none; }
+  .video iframe { width:200px; height:113px; display:block; }
+  .info { text-align:center; min-height:96px; }
+  .titulo { font-size:24px; font-weight:700; line-height:1.2; }
+  .artistas { font-size:17px; color:#d6d6dc; margin-top:6px; }
+  .detalle { font-size:13px; color:var(--suave); margin-top:6px; }
+  .botones { display:flex; gap:16px; width:100%; margin-top:auto; }
+  .botones button { flex:1; border:0; border-radius:16px; padding:22px 0; font-size:20px; font-weight:800; letter-spacing:.5px; color:#fff; cursor:pointer; transition:transform .08s, filter .15s; }
+  .botones button:active { transform:scale(.97); }
+  .botones button:disabled { filter:grayscale(1) brightness(.6); cursor:default; }
+  #no { background:var(--no); } #si { background:var(--si); }
+  footer { padding:0 20px 16px; font-size:12px; color:var(--suave); text-align:center; }
+  footer a { color:var(--acento); }
+  .capa { position:fixed; inset:0; background:#0f0f12f2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; text-align:center; padding:24px; z-index:5; }
+  .capa button { background:var(--acento); color:#111; border:0; border-radius:14px; padding:18px 40px; font-size:20px; font-weight:800; cursor:pointer; }
+  .capa p { color:var(--suave); max-width:420px; line-height:1.5; margin:0; }
+  .oculto { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <span>Añadidas <b id="nAnadidas">0</b> / 200</span>
+  <span>Vistas <b id="nVistas">0</b> de <b id="nTotal">0</b></span>
+</header>
+<div class="barra"><div id="progreso"></div></div>
+<main>
+  <div class="portada">
+    <img id="portada" alt="">
+    <span class="estado" id="estado">Cargando…</span>
+  </div>
+  <div class="video"><div id="yt"></div></div>
+  <div class="info">
+    <div class="titulo" id="titulo"></div>
+    <div class="artistas" id="artistas"></div>
+    <div class="detalle" id="detalle"></div>
+  </div>
+  <div class="botones">
+    <button id="no" disabled>DESCARTAR</button>
+    <button id="si" disabled>AÑADIR</button>
+  </div>
+</main>
+<footer>
+  Teclado: ← descartar · → añadir · espacio: volver a escuchar ·
+  <a href="/api/playlist" id="descargar">Descargar lista para Demus</a>
+</footer>
+
+<div class="capa" id="inicio">
+  <h1 style="margin:0">Elegir canciones</h1>
+  <p id="textoInicio">Cargando las candidatas…</p>
+  <button id="empezar" class="oculto">Empezar</button>
+</div>
+<div class="capa oculto" id="fin">
+  <h1 style="margin:0">¡Has visto todas!</h1>
+  <p id="textoFin"></p>
+  <button onclick="location.href='/api/playlist'">Descargar lista para Demus</button>
+</div>
+
+<script>
+const PRUEBA = new URLSearchParams(location.search).has("test");   // ?test=1 -> sin sonido
+const FRAGMENTO = 30;                                               // segundos
+let candidatas = [], porId = {}, estado = { decisiones: {}, orden: null }, actual = null, player = null, listo = false;
+const $ = (id) => document.getElementById(id);
+
+function mezclar(arr) {                    // orden aleatorio, se guarda para que no cambie
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function inicioFragmento(c) {
+  if (typeof c.inicio === "number") return Math.max(0, Math.floor(c.inicio));
+  return Math.floor((c.duration || 180) * 0.33);          // sin estribillo conocido: a un tercio
+}
+function siguientePendiente() {
+  return estado.orden.find((id) => porId[id] && !estado.decisiones[id]) || null;
+}
+function contadores() {
+  const vistas = estado.orden.filter((id) => porId[id] && estado.decisiones[id]).length;
+  const anadidas = Object.entries(estado.decisiones).filter(([id, d]) => d.v === "si" && porId[id]).length;
+  $("nVistas").textContent = vistas; $("nTotal").textContent = candidatas.length;
+  $("nAnadidas").textContent = anadidas;
+  $("progreso").style.width = (100 * vistas / candidatas.length) + "%";
+  return { vistas, anadidas };
+}
+async function guardar() {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch("/api/estado", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(estado) });
+      if (r.ok) return;
+    } catch (e) {}
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  $("estado").textContent = "⚠ No se pudo guardar (¿está abierto el servidor?)";
+}
+function mostrar() {
+  const id = siguientePendiente();
+  const { anadidas } = contadores();
+  if (!id) {
+    actual = null;
+    if (player && listo) player.stopVideo();
+    $("textoFin").textContent = `Has añadido ${anadidas} canciones. Descarga la lista y ábrela en el iPhone con Demus.`;
+    $("fin").classList.remove("oculto");
+    return;
+  }
+  actual = porId[id];
+  $("portada").src = actual.portada || "";
+  $("titulo").textContent = actual.title;
+  $("artistas").textContent = actual.artists.join(", ");
+  $("detalle").textContent = [actual.year, actual.album && actual.album !== actual.title ? actual.album : null,
+    actual.reproduccionesTexto ? actual.reproduccionesTexto.replace("plays", "reproducciones") + " en YouTube Music" : null]
+    .filter(Boolean).join(" · ");
+  $("si").disabled = $("no").disabled = false;
+  sonar();
+}
+function sonar() {
+  if (!actual || !player || !listo) return;
+  const ini = inicioFragmento(actual);
+  $("estado").textContent = "Cargando audio…";
+  player.loadVideoById({ videoId: actual.id, startSeconds: ini, endSeconds: ini + FRAGMENTO });
+}
+function decidir(v) {
+  if (!actual) return;
+  estado.decisiones[actual.id] = { v, t: Date.now() };
+  $("si").disabled = $("no").disabled = true;
+  guardar();
+  mostrar();
+}
+
+// --- YouTube (solo audio; la imagen es la portada) ---
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player("yt", {
+    width: 200, height: 113,
+    playerVars: { controls: 0, disablekb: 1, playsinline: 1, rel: 0, origin: location.origin },
+    events: {
+      onReady: () => { listo = true; if (PRUEBA) player.mute(); else { player.unMute(); player.setVolume(100); } if (actual) sonar(); },
+      onStateChange: (e) => {
+        const t = { 1: "▶ Sonando", 2: "Pausado", 3: "Cargando audio…", 0: "Fin del fragmento · espacio para repetir" }[e.data];
+        if (t) $("estado").textContent = PRUEBA && e.data === 1 ? "▶ Sonando (silenciado: modo prueba)" : t;
+      },
+      onError: (e) => { $("estado").textContent = "⚠ Este vídeo no se puede reproducir aquí (error " + e.data + ")"; },
+    },
+  });
+}
+
+async function arrancar() {
+  try {
+    const [c, e] = await Promise.all([fetch("/candidatas.json").then((r) => r.json()), fetch("/api/estado").then((r) => r.json())]);
+    candidatas = c; porId = Object.fromEntries(c.map((x) => [x.id, x]));
+    estado = e && e.decisiones ? e : { decisiones: {}, orden: null };
+    const conocidas = new Set(estado.orden || []);
+    const nuevas = candidatas.map((x) => x.id).filter((id) => !conocidas.has(id));
+    if (!estado.orden || nuevas.length) { estado.orden = (estado.orden || []).concat(mezclar(nuevas)); guardar(); }
+    const { vistas, anadidas } = contadores();
+    $("textoInicio").textContent = vistas
+      ? `Llevas ${vistas} de ${candidatas.length} vistas y ${anadidas} añadidas. Sigues donde lo dejaste.`
+      : `${candidatas.length} canciones candidatas. Escucharás 30 segundos de cada una: AÑADIR o DESCARTAR.`;
+    $("empezar").classList.remove("oculto");
+  } catch (err) {
+    $("textoInicio").textContent = "No se pudieron cargar las candidatas. ¿Está abierto el servidor? (" + err + ")";
+  }
+}
+$("empezar").onclick = () => { $("inicio").classList.add("oculto"); mostrar(); };
+$("si").onclick = () => decidir("si");
+$("no").onclick = () => decidir("no");
+document.addEventListener("keydown", (e) => {
+  if (!$("inicio").classList.contains("oculto")) return;
+  if (e.key === "ArrowRight") decidir("si");
+  else if (e.key === "ArrowLeft") decidir("no");
+  else if (e.key === " ") { e.preventDefault(); sonar(); }
+});
+const s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+arrancar();
+</script>
+</body>
+</html>

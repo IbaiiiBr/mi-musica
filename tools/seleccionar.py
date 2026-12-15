@@ -38,6 +38,19 @@ def norm(s):
     return re.sub(r"[^a-z0-9]+", "", s)
 
 
+def palabras(s):
+    s = unicodedata.normalize("NFKD", (s or "").lower())
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return " " + re.sub(r"[^a-z0-9]+", " ", s).strip() + " "
+
+
+def invitados_en_titulo(titulo, artistas):
+    """Artistas de la lista que aparecen en un '(feat. ...)' / '(con ...)' del título."""
+    partes = re.findall(r"[\(\[](?:feat\.?|ft\.?|featuring|con|with)\s+([^\)\]]+)[\)\]]", titulo or "", re.I)
+    texto = palabras(" ".join(partes))
+    return {a["nombre"] for a in artistas if partes and palabras(a["nombre"]) in texto}
+
+
 def titulo_base(t):
     """Título sin paréntesis, corchetes ni ' - ...' (feat, remix, con X...)."""
     t = re.sub(r"[\(\[].*?[\)\]]", " ", t or "")
@@ -104,7 +117,8 @@ def main(salida):
             ids = {a.get("id") for a in t["artists"]} | {a.get("id") for a in al.get("artists", [])}
             de_lista = sorted({ids_lista[i] for i in ids if i in ids_lista} |
                               {nombres_lista[norm(a["name"])] for a in t["artists"] if norm(a["name"]) in nombres_lista})
-            de_lista.append(d["nombre"]) if d["nombre"] not in de_lista else None
+            de_lista += sorted(invitados_en_titulo(t["title"], artistas))
+            de_lista.append(d["nombre"])
             thumbs = al.get("thumbnails") or t.get("thumbnails") or []
             filas.append({
                 "id": t["videoId"],
@@ -130,9 +144,12 @@ def main(salida):
     duplicadas = 0
     for f in filas:
         candidatos = grupos.setdefault(f["base"], [])
-        if any(set(f["artists"]) & set(g["artists"]) or set(f["artistasLista"]) & set(g["artistasLista"])
-               for g in candidatos):
+        igual = next((g for g in candidatos if set(f["artists"]) & set(g["artists"])
+                      or set(f["artistasLista"]) & set(g["artistasLista"])), None)
+        if igual:
             duplicadas += 1
+            igual["year"] = min(igual["year"], f["year"])          # año original, no la reedición
+            igual["artistasLista"] = sorted(set(igual["artistasLista"]) | set(f["artistasLista"]))
             continue
         candidatos.append(f)
         elegidas.append(f)
