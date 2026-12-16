@@ -1,5 +1,5 @@
 // Guarda la pagina en el movil para que abra sin internet (el audio va en IndexedDB, no aqui).
-const CACHE = "sesion-dj-v1";
+const CACHE = "sesion-dj-v2";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "icono-180.png", "icono-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
