@@ -8,3 +8,17 @@ build-ipa/
 
 # Cache de YouTube Music (se regenera con tools/recolectar.py)
 data/cache/
+
+# Audio descargado y mezclas: NUNCA subir (derechos de autor y tamano)
+musica/
+mezclas/
+*.m4a
+*.opus
+*.webm
+*.mp3
+*.wav
+# Datos personales de la sesion DJ (tu lista, analisis, orden): solo en el PC, el repo es publico
+data/mi_playlist*.json
+data/sesion_orden.json
+data/analisis/
+data/analisis_log.txt

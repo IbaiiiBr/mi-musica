@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sesión DJ">
+<meta name="theme-color" content="#0d0d10">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Sesión DJ</title>
+<style>
+  :root { --fondo:#0d0d10; --panel:#17171d; --linea:#26262f; --texto:#f2f2f4; --suave:#9a9aa6;
+    --acento:#ff3d7f; --acento2:#8a5cff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--fondo); color:var(--texto);
+    font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  body { min-height:100dvh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
+  .oculto { display:none !important; }
+
+  /* --- pantalla de importar --- */
+  #importar { padding:28px 22px; max-width:520px; margin:0 auto; line-height:1.45; }
+  #importar h1 { font-size:28px; margin:8px 0 6px; }
+  #importar p, #importar li { color:var(--suave); font-size:15px; }
+  #importar ol { padding-left:20px; }
+  #importar b { color:var(--texto); }
+  .grande { display:block; width:100%; padding:16px; border-radius:14px; font-size:17px; font-weight:600;
+    background:linear-gradient(135deg,var(--acento),var(--acento2)); color:#fff; margin:18px 0 8px; }
+  .aviso { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:12px 14px;
+    font-size:14px; color:var(--suave); }
+  #progresoImport { margin-top:12px; font-size:14px; color:var(--texto); }
+
+  /* --- reproductor --- */
+  #app { display:flex; flex-direction:column; height:100dvh;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); margin-top:calc(-1 * env(safe-area-inset-top)); }
+  .arriba { display:flex; align-items:center; justify-content:space-between; padding:12px 18px 4px; }
+  .arriba .marca { font-weight:700; letter-spacing:.3px; }
+  .arriba .marca span { background:linear-gradient(135deg,var(--acento),var(--acento2));
+    -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .arriba button { color:var(--suave); font-size:14px; padding:6px 8px; }
+  .ahora { margin:8px 16px 0; padding:18px 18px 14px; border-radius:20px;
+    background:radial-gradient(120% 140% at 0% 0%, #ff3d7f33, transparent 60%),
+               radial-gradient(120% 140% at 100% 100%, #8a5cff33, transparent 60%), var(--panel);
+    border:1px solid var(--linea); }
+  .disco { width:64px; height:64px; border-radius:50%; flex:none;
+    background:repeating-radial-gradient(circle,#222 0 2px,#111 2px 4px); position:relative; box-shadow:0 6px 20px #0008; }
+  .disco::after { content:""; position:absolute; inset:24px; border-radius:50%;
+    background:linear-gradient(135deg,var(--acento),var(--acento2)); }
+  .sonando .disco { animation:gira 3s linear infinite; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  .fila { display:flex; gap:14px; align-items:center; }
+  .titulo { font-size:21px; font-weight:700; line-height:1.2; overflow:hidden; display:-webkit-box;
+    -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .artistas { color:var(--suave); font-size:14px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chips { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
+  .chip { font-size:12px; padding:3px 9px; border-radius:999px; background:#ffffff12; color:#ddd; }
+  .barra { margin-top:14px; height:28px; position:relative; touch-action:none; }
+  .barra .riel { position:absolute; left:0; right:0; top:12px; height:4px; border-radius:2px; background:#ffffff1f; }
+  .barra .lleno { position:absolute; left:0; top:12px; height:4px; border-radius:2px; width:0;
+    background:linear-gradient(90deg,var(--acento),var(--acento2)); }
+  .barra .bola { position:absolute; top:7px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#fff; left:0; }
+  .tiempos { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); font-variant-numeric:tabular-nums; }
+  .mandos { display:flex; justify-content:center; align-items:center; gap:34px; margin-top:6px; }
+  .mandos button { width:52px; height:52px; display:grid; place-items:center; border-radius:50%; }
+  .mandos button:active { background:#ffffff14; }
+  .mandos .play { width:68px; height:68px; background:#fff; color:#111; }
+  .mandos svg { width:28px; height:28px; fill:currentColor; }
+  .mandos .play svg { width:32px; height:32px; }
+  .siguiente { margin-top:8px; font-size:13px; color:var(--suave); text-align:center;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .total { margin:10px 18px 0; font-size:12px; color:var(--suave); display:flex; justify-content:space-between; }
+  .buscar { margin:10px 16px 6px; }
+  .buscar input { width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--linea);
+    background:var(--panel); color:var(--texto); font-size:16px; outline:none; }
+  #lista { flex:1; overflow-y:auto; padding:0 8px 16px; -webkit-overflow-scrolling:touch; }
+  .item { display:flex; align-items:center; gap:12px; padding:10px 10px; border-radius:12px; width:100%; text-align:left; }
+  .item:active { background:#ffffff0d; }
+  .item .num { width:30px; text-align:right; color:var(--suave); font-size:13px; font-variant-numeric:tabular-nums; flex:none; }
+  .item .txt { min-width:0; flex:1; }
+  .item .t { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .a { font-size:13px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .g { font-size:11px; color:var(--suave); flex:none; }
+  .item.actual { background:#ff3d7f1a; }
+  .item.actual .t { color:var(--acento); font-weight:600; }
+  #menu { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; z-index:5; }
+  #menu .hoja { width:100%; background:var(--panel); border-radius:18px 18px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  #menu .hoja button { display:block; width:100%; text-align:left; padding:14px 6px; border-bottom:1px solid var(--linea); font-size:16px; }
+  #menu .hoja p { color:var(--suave); font-size:13px; margin:12px 6px 0; }
+  .toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%);
+    background:#2b2b35; color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; z-index:9; max-width:90vw; }
+</style>
+</head>
+<body>
+
+<section id="importar" class="oculto">
+  <h1>Sesión DJ</h1>
+  <p>Tu sesión de mezclas, sin anuncios, sin internet y con la pantalla bloqueada.</p>
+  <button class="grande" id="botonImportar">Importar la sesión</button>
+  <input type="file" id="archivo" accept="audio/mp4,audio/x-m4a,audio/aac,.m4a" class="oculto">
+  <div id="progresoImport"></div>
+  <ol>
+    <li>Pulsa <b>Importar la sesión</b>.</li>
+    <li>Toca <b>Explorar</b> → <b>iCloud Drive</b> y elige el archivo <b>sesion.m4a</b>.</li>
+    <li>Espera a que diga <b>“Listo”</b>. Se guarda dentro de la app: no hace falta repetirlo.</li>
+  </ol>
+  <div class="aviso">Ábrela siempre desde el <b>icono de la pantalla de inicio</b> (Safari → Compartir →
+    “Añadir a pantalla de inicio”). Safari y el icono guardan las cosas por separado.</div>
+</section>
+
+<section id="app" class="oculto">
+  <div class="arriba">
+    <div class="marca"><span>Sesión DJ</span></div>
+    <button id="botonMenu" aria-label="Opciones">Opciones</button>
+  </div>
+  <div class="ahora" id="ahora">
+    <div class="fila">
+      <div class="disco"></div>
+      <div style="min-width:0;flex:1">
+        <div class="titulo" id="titulo">—</div>
+        <div class="artistas" id="artistas"></div>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="barra" id="barra"><div class="riel"></div><div class="lleno" id="lleno"></div><div class="bola" id="bola"></div></div>
+    <div class="tiempos"><span id="tAct">0:00</span><span id="tTot">0:00</span></div>
+    <div class="mandos">
+      <button id="anterior" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button id="play" class="play" aria-label="Reproducir"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l14-8z"/></svg></button>
+      <button id="siguienteB" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+    </div>
+    <div class="siguiente" id="siguienteTxt"></div>
+  </div>
+  <div class="total"><span id="posSesion"></span><span id="durSesion"></span></div>
+  <div class="buscar"><input id="buscar" type="search" placeholder="Buscar canción o artista" autocomplete="off"></div>
+  <div id="lista"></div>
+</section>
+
+<div id="menu" class="oculto">
+  <div class="hoja">
+    <button id="mVolverInicio">Empezar la sesión desde el principio</button>
+    <button id="mReemplazar">Cambiar la sesión (importar otro archivo)</button>
+    <button id="mCerrar">Cerrar</button>
+    <p id="mInfo"></p>
+  </div>
+</div>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+"use strict";
+const PRUEBA = new URLSearchParams(location.search).has("test");
+const $ = (id) => document.getElementById(id);
+const audio = $("audio");
+if (PRUEBA) audio.muted = true;  // pruebas en silencio
+
+const GENEROS = { clasico: "Reggaeton clásico", reggaeton: "Reggaeton", trap: "Trap", dembow: "Dembow",
+  urbano_es: "Urbano español", calle: "Calle", fiesta: "Fiesta" };
+const CLAVE_POS = "sesion-dj-posicion";
+let sesion = null, canciones = [], actual = -1, urlAudio = null, arrastrando = false;
+
+// ---------- almacenamiento (IndexedDB guarda el audio dentro de la app) ----------
+function abrirDB() {
+  return new Promise((ok, ko) => {
+    const r = indexedDB.open("sesion-dj", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("datos");
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+async function dbPut(clave, valor) {
+  const db = await abrirDB();
+  return new Promise((ok, ko) => {
+    const tx = db.transaction("datos", "readwrite");
+    tx.objectStore("datos").put(valor, clave);
+    tx.oncomplete = () => ok();
+    tx.onerror = () => ko(tx.error);
+    tx.onabort = () => ko(tx.error || new Error("abortado"));
+  });
+}
+async function dbGet(clave) {
+  const db = await abrirDB();
+  return new Promise((ok, ko) => {
+    const r = db.transaction("datos").objectStore("datos").get(clave);
+    r.onsuccess = () => ok(r.result);
+    r.onerror = () => ko(r.error);
+  });
+}
+
+// ---------- leer la lista de canciones que va dentro del audio ----------
+async function leerLista(archivo) {
+  const trozo = new Uint8Array(await archivo.slice(0, 4 * 1024 * 1024).arrayBuffer());
+  let texto = "";
+  for (let i = 0; i < trozo.length; i += 65536) texto += String.fromCharCode.apply(null, trozo.subarray(i, i + 65536));
+  const i = texto.indexOf("DJSESION:"), j = texto.indexOf(":FIN", i);
+  if (i < 0 || j < 0) throw new Error("Este archivo no es una sesión (le falta la lista de canciones).");
+  const bin = atob(texto.slice(i + 9, j));
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  const datos = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+  if (!datos.canciones || !datos.canciones.length) throw new Error("La lista de canciones está vacía.");
+  return datos;
+}
+
+async function importar(archivo) {
+  const p = $("progresoImport");
+  try {
+    p.textContent = "Leyendo la sesión…";
+    const datos = await leerLista(archivo);
+    p.textContent = `Guardando ${datos.canciones.length} canciones en la app (${(archivo.size / 1048576).toFixed(0)} MB)…`;
+    if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
+    // slice() crea una referencia al archivo sin cargarlo en memoria (250 MB no caben de golpe)
+    const blob = archivo.slice(0, archivo.size, "audio/mp4");
+    await dbPut("audio", blob);
+    await dbPut("sesion", datos);
+    const comprobado = await dbGet("audio");
+    if (!comprobado || comprobado.size !== archivo.size) throw new Error("No se pudo guardar entero (¿falta espacio?).");
+    localStorage.removeItem(CLAVE_POS);
+    p.textContent = "Listo ✓";
+    await arrancar();
+  } catch (e) {
+    p.textContent = "No se pudo importar: " + (e && e.message ? e.message : e);
+  }
+}
+
+// ---------- reproductor ----------
+function fmt(s) {
+  s = Math.max(0, Math.floor(s));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`;
+}
+function indiceEn(t) {  // cancion que manda en el segundo t
+  let lo = 0, hi = canciones.length - 1, r = 0;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (canciones[mid].dominante <= t + 0.05) { r = mid; lo = mid + 1; } else hi = mid - 1;
+  }
+  return r;
+}
+function finDe(k) { return k + 1 < canciones.length ? canciones[k + 1].dominante : sesion.duracion; }
+
+function pintarLista() {
+  const filtro = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const frag = document.createDocumentFragment();
+  canciones.forEach((c, k) => {
+    if (filtro && !c._busca.includes(filtro)) return;
+    const b = document.createElement("button");
+    b.className = "item" + (k === actual ? " actual" : "");
+    b.dataset.k = k;
+    b.innerHTML = `<span class="num">${k + 1}</span><span class="txt"><div class="t"></div><div class="a"></div></span><span class="g"></span>`;
+    b.querySelector(".t").textContent = c.t;
+    b.querySelector(".a").textContent = c.a;
+    b.querySelector(".g").textContent = c.anio || "";
+    frag.appendChild(b);
+  });
+  $("lista").replaceChildren(frag);
+}
+
+function marcarActual(k) {
+  if (k === actual) return;
+  actual = k;
+  const c = canciones[k];
+  $("titulo").textContent = c.t;
+  $("artistas").textContent = c.a;
+  $("chips").innerHTML = "";
+  [GENEROS[c.genero] || c.genero, c.anio, c.bpm ? Math.round(c.bpm) + " BPM" : null, `${k + 1} / ${canciones.length}`]
+    .filter(Boolean).forEach((x) => { const s = document.createElement("span"); s.className = "chip"; s.textContent = x; $("chips").appendChild(s); });
+  const sig = canciones[k + 1];
+  $("siguienteTxt").textContent = sig ? `Después: ${sig.t} · ${sig.a.split(",")[0]}` : "Última de la sesión";
+  document.querySelectorAll(".item.actual").forEach((e) => e.classList.remove("actual"));
+  const el = document.querySelector(`.item[data-k="${k}"]`);
+  if (el) el.classList.add("actual");
+  if ("mediaSession" in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: c.t, artist: c.a, album: "Sesión DJ",
+      artwork: [{ src: "icono-512.png", sizes: "512x512", type: "image/png" }],
+    });
+  }
+}
+
+function refrescar() {
+  if (!sesion) return;
+  const t = audio.currentTime || 0;
+  const k = indiceEn(t);
+  marcarActual(k);
+  const ini = canciones[k].dominante, fin = finDe(k);
+  if (!arrastrando) {
+    const f = Math.min(1, Math.max(0, (t - ini) / Math.max(1, fin - ini)));
+    $("lleno").style.width = (f * 100) + "%";
+    $("bola").style.left = (f * 100) + "%";
+    $("tAct").textContent = fmt(t - ini);
+    $("tTot").textContent = fmt(fin - ini);
+  }
+  $("posSesion").textContent = "Sesión " + fmt(t);
+  $("durSesion").textContent = fmt(sesion.duracion);
+  if ("mediaSession" in navigator && navigator.mediaSession.setPositionState && audio.duration) {
+    try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(t, audio.duration), playbackRate: 1 }); } catch (e) {}
+  }
+}
+
+function ir(t, reproducir) {
+  audio.currentTime = Math.max(0, Math.min(t, (audio.duration || sesion.duracion) - 0.5));
+  refrescar();
+  if (reproducir) audio.play().catch(() => {});
+  guardarPos();
+}
+function siguiente() { if (actual + 1 < canciones.length) ir(canciones[actual + 1].dominante, !audio.paused); }
+function anterior() {
+  const t = audio.currentTime;
+  if (t - canciones[actual].dominante > 4 || actual === 0) ir(canciones[actual].dominante, !audio.paused);
+  else ir(canciones[actual - 1].dominante, !audio.paused);
+}
+function guardarPos() { if (sesion) localStorage.setItem(CLAVE_POS, JSON.stringify({ v: sesion.version, t: audio.currentTime })); }
+
+function iconoPlay() {
+  const sonando = !audio.paused;
+  $("icoPlay").innerHTML = sonando ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l14-8z"/>';
+  $("ahora").classList.toggle("sonando", sonando);
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = sonando ? "playing" : "paused";
+}
+
+async function arrancar() {
+  const [blob, datos] = await Promise.all([dbGet("audio"), dbGet("sesion")]);
+  if (!blob || !datos) { $("importar").classList.remove("oculto"); $("app").classList.add("oculto"); return; }
+  sesion = datos;
+  canciones = datos.canciones.map((c) => ({ ...c,
+    _busca: (c.t + " " + c.a).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") }));
+  if (urlAudio) URL.revokeObjectURL(urlAudio);
+  urlAudio = URL.createObjectURL(blob);
+  audio.src = urlAudio;
+  $("importar").classList.add("oculto");
+  $("app").classList.remove("oculto");
+  $("mInfo").textContent = `${canciones.length} canciones · ${fmt(sesion.duracion)} · versión ${sesion.version || "?"}`;
+  actual = -1;
+  pintarLista();
+  let pos = 0;
+  try { const g = JSON.parse(localStorage.getItem(CLAVE_POS)); if (g && g.v === sesion.version) pos = g.t || 0; } catch (e) {}
+  audio.addEventListener("loadedmetadata", () => { if (pos) audio.currentTime = pos; refrescar(); }, { once: true });
+  refrescar();
+  const el = document.querySelector(".item.actual");
+  if (el) el.scrollIntoView({ block: "center" });
+}
+
+// ---------- eventos ----------
+$("botonImportar").onclick = () => $("archivo").click();
+$("archivo").onchange = (e) => { const f = e.target.files[0]; if (f) importar(f); e.target.value = ""; };
+$("play").onclick = () => { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
+$("siguienteB").onclick = siguiente;
+$("anterior").onclick = anterior;
+$("lista").onclick = (e) => { const b = e.target.closest(".item"); if (b) ir(canciones[+b.dataset.k].dominante, true); };
+$("buscar").oninput = pintarLista;
+audio.addEventListener("timeupdate", refrescar);
+audio.addEventListener("play", iconoPlay);
+audio.addEventListener("pause", () => { iconoPlay(); guardarPos(); });
+audio.addEventListener("ended", () => { ir(0, true); });  // al acabar, vuelve a empezar
+setInterval(() => { if (!audio.paused) guardarPos(); }, 5000);
+document.addEventListener("visibilitychange", guardarPos);
+
+// barra de la cancion: tocar o arrastrar para moverse dentro de la cancion actual
+(function () {
+  const barra = $("barra");
+  function aTiempo(ev) {
+    const r = barra.getBoundingClientRect();
+    const f = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
+    const ini = canciones[actual].dominante, fin = finDe(actual);
+    $("lleno").style.width = (f * 100) + "%"; $("bola").style.left = (f * 100) + "%";
+    $("tAct").textContent = fmt(f * (fin - ini));
+    return ini + f * (fin - ini);
+  }
+  barra.addEventListener("pointerdown", (ev) => { arrastrando = true; barra.setPointerCapture(ev.pointerId); aTiempo(ev); });
+  barra.addEventListener("pointermove", (ev) => { if (arrastrando) aTiempo(ev); });
+  barra.addEventListener("pointerup", (ev) => { if (!arrastrando) return; const t = aTiempo(ev); arrastrando = false; ir(t, !audio.paused); });
+  barra.addEventListener("pointercancel", () => { arrastrando = false; });
+})();
+
+if ("mediaSession" in navigator) {
+  const ms = navigator.mediaSession;
+  ms.setActionHandler("play", () => audio.play());
+  ms.setActionHandler("pause", () => audio.pause());
+  ms.setActionHandler("nexttrack", siguiente);
+  ms.setActionHandler("previoustrack", anterior);
+  try { ms.setActionHandler("seekto", (d) => ir(d.seekTime, !audio.paused)); } catch (e) {}
+  try { ms.setActionHandler("seekforward", null); ms.setActionHandler("seekbackward", null); } catch (e) {}
+}
+
+// menu
+$("botonMenu").onclick = () => $("menu").classList.remove("oculto");
+$("mCerrar").onclick = () => $("menu").classList.add("oculto");
+$("menu").onclick = (e) => { if (e.target.id === "menu") $("menu").classList.add("oculto"); };
+$("mVolverInicio").onclick = () => { $("menu").classList.add("oculto"); ir(0, true); };
+$("mReemplazar").onclick = () => { $("menu").classList.add("oculto"); $("archivo").click(); };
+
+// la propia pagina funciona sin internet
+if ("serviceWorker" in navigator && !PRUEBA) navigator.serviceWorker.register("sw.js").catch(() => {});
+
+arrancar().catch((e) => { $("importar").classList.remove("oculto"); $("progresoImport").textContent = "Error: " + e.message; });
+window._sesionDJ = { importar, leerLista, ir, estado: () => ({ actual, t: audio.currentTime, sesion }) };  // para pruebas
+</script>
+</body>
+</html>

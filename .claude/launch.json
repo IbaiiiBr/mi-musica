@@ -4,8 +4,26 @@
     {
       "name": "reproductor-prueba",
       "runtimeExecutable": "python",
-      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "player-web"],
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8765",
+        "--directory",
+        "player-web"
+      ],
       "port": 8765
+    },
+    {
+      "name": "sesion-dj-prueba",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1"
+      ],
+      "port": 8771
     }
   ]
 }
