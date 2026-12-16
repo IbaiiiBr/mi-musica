@@ -307,10 +307,10 @@ const GENEROS = { clasico: "Reggaeton clásico", reggaeton: "Reggaeton", trap: "
 // dos modos, cada uno con su archivo y su posicion (la fiesta usa las claves de siempre)
 const MODOS = {
   fiesta: { audio: "audio", datos: "sesion", pos: "sesion-dj-posicion", archivo: "fiesta.m4a", color: "#06050b",
-    titulo: "Modo fiesta", album: "DjBrrr · Modo fiesta",
+    titulo: "Modo fiesta", album: "DjBrrr 🔊 Modo fiesta", emoji: "🔥",
     texto: "La sesión de mezclas, como un DJ. Sin anuncios, sin internet y con la pantalla bloqueada." },
   normal: { audio: "audio-normal", datos: "sesion-normal", pos: "sesion-dj-posicion-normal", archivo: "normal.m4a", color: "#1d1530",
-    titulo: "Modo normal", album: "DjBrrr · Modo normal",
+    titulo: "Modo normal", album: "DjBrrr ☀️ Modo normal", emoji: "🎵",
     texto: "Tus canciones enteras, como en Spotify. Sin anuncios, sin internet y con la pantalla bloqueada." },
 };
 let modo = localStorage.getItem("sesion-dj-modo") === "normal" ? "normal" : "fiesta";
@@ -456,7 +456,7 @@ function ponerPortada(c) {
   });
   arteBloqueo(c).then((src) => {
     if (canciones[actual] !== c || !("mediaSession" in navigator) || !navigator.mediaSession.metadata) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: c.a, album: MODOS[modo].album,
+    navigator.mediaSession.metadata = new MediaMetadata({ title: `${MODOS[modo].emoji} ${c.t}`, artist: c.a, album: MODOS[modo].album,
       artwork: [{ src, sizes: "512x512", type: "image/jpeg" }] });
   }).catch(() => {});
 }
@@ -544,7 +544,7 @@ function marcarActual(k) {
     // pantalla bloqueada: portada de la cancion que suena
     const arte = c.portada ? [{ src: c.portada, sizes: "320x320", type: "image/jpeg" }]
       : [{ src: "icono-512.png", sizes: "512x512", type: "image/png" }];
-    navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: c.a, album: MODOS[modo].album, artwork: arte });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: `${MODOS[modo].emoji} ${c.t}`, artist: c.a, album: MODOS[modo].album, artwork: arte });
   }
 }
 
@@ -701,16 +701,24 @@ document.addEventListener("visibilitychange", guardarPos);
   barra.addEventListener("pointercancel", () => { arrastrando = false; });
 })();
 
-if ("mediaSession" in navigator) {
+// Botones de la pantalla bloqueada. El iPhone muestra O anterior/siguiente O saltos de 10 s, nunca los dos:
+// se quitan los saltos de 10 s y se registran anterior/siguiente. Ademas iOS ignora lo registrado antes
+// de que el audio empiece a sonar, asi que se vuelve a registrar cada vez que empieza ("playing").
+function registrarMandos() {
+  if (!("mediaSession" in navigator)) return;
   const ms = navigator.mediaSession;
-  ms.setActionHandler("play", () => audio.play());
-  ms.setActionHandler("pause", () => audio.pause());
-  // anterior / siguiente en la pantalla bloqueada (no se registran los saltos de 10 s)
-  ms.setActionHandler("nexttrack", siguiente);
-  ms.setActionHandler("previoustrack", anterior);
+  const poner = (accion, fn) => { try { ms.setActionHandler(accion, fn); } catch (e) {} };
+  poner("play", () => audio.play());
+  poner("pause", () => audio.pause());
+  poner("seekbackward", null);
+  poner("seekforward", null);
+  poner("previoustrack", anterior);
+  poner("nexttrack", siguiente);
   // la barra de la pantalla bloqueada es la de la cancion: el tiempo que llega es dentro de la cancion
-  try { ms.setActionHandler("seekto", (d) => ir(canciones[actual].dominante + d.seekTime, !audio.paused)); } catch (e) {}
+  poner("seekto", (d) => ir(canciones[actual].dominante + d.seekTime, !audio.paused));
 }
+registrarMandos();
+audio.addEventListener("playing", registrarMandos);
 
 // menu
 $("botonMenu").onclick = () => $("menu").classList.remove("oculto");
