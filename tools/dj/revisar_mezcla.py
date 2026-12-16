@@ -88,6 +88,9 @@ def main(base):
         print(f"cuadre {tipo:6} n={len(r):3}: desfase mediana {np.median(d):5.1f} ms | <30 ms {np.mean(d < 30) * 100:3.0f}% "
               f"| 30-80 {np.mean((d >= 30) & (d < 80)) * 100:3.0f}% | >80 {np.mean(d >= 80) * 100:3.0f}% "
               f"| compas cuadra {sum(1 for x in r if x[2] == 0)}/{sum(1 for x in r if x[2] is not None)}")
+    (base.parent / (base.name + ".cuadre.json")).write_text(json.dumps(res, ensure_ascii=False), encoding="utf-8")
+    malas = [x for x in res if x[0] in ("mezcla", "seco") and abs(x[1]) > 80]
+    print("mezclas/cortes secos con mas de 80 ms:", [(x[3], x[4][:25], round(x[1])) for x in malas])
     print("uniones con mas desfase:")
     for x in sorted(res, key=lambda x: -abs(x[1]))[:12]:
         print(f"  {x[3]:3} {x[4][:34]:34} {x[0]:6} {x[1]:+7.1f} ms  compas {'ok' if x[2] == 0 else x[2]}")
