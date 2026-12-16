@@ -6,106 +6,243 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Sesión DJ">
-<meta name="theme-color" content="#0d0d10">
+<meta name="apple-mobile-web-app-title" content="DjBrrr">
+<meta name="theme-color" content="#06050b" id="colorTema">
 <meta name="robots" content="noindex">
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Sesión DJ</title>
+<title>DjBrrr</title>
 <style>
-  :root { --fondo:#0d0d10; --panel:#17171d; --linea:#26262f; --texto:#f2f2f4; --suave:#9a9aa6;
-    --acento:#ff3d7f; --acento2:#8a5cff; }
+  /* ---------- dos temas: normal = de dia (claro, neon apagado); fiesta = de noche (neon encendido) ---------- */
+  :root { --amarillo:#ffe14d; --morado:#b046ff; --rosa:#ff4fd8; --pulso:0.63s; }
+  body[data-modo="normal"] {
+    --fondo:#f6f4fb; --panel:#ffffff; --panel2:#f0edf7; --linea:#e4e0ef; --texto:#17141f; --suave:#6e6a80;
+    --acento:#7c4ddb; --acento2:#c9a400; --barraTop:#1d1530; --brillo:0 10px 30px #6b4fb026; --chip:#efeaf9;
+    --boton:#1d1530; --botonTxt:#fff; --halo:0 18px 40px #3b2a6b33;
+  }
+  body[data-modo="fiesta"] {
+    --fondo:#06050b; --panel:#120f1d; --panel2:#181428; --linea:#2a2340; --texto:#f5f2ff; --suave:#a29cbd;
+    --acento:var(--morado); --acento2:var(--amarillo); --barraTop:#06050b; --chip:#ffffff10;
+    --brillo:0 0 0 1px #b046ff55, 0 0 24px #b046ff55, 0 0 60px #ffe14d22;
+    --boton:var(--amarillo); --botonTxt:#120f1d; --halo:0 0 0 2px #ffe14d, 0 0 30px #ffe14daa, 0 0 70px #b046ff88;
+  }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   html,body { margin:0; background:var(--fondo); color:var(--texto);
-    font-family:-apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
-  body { min-height:100dvh; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+    font-family:-apple-system,"SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif; transition:background-color .5s, color .5s; }
+  body { min-height:100dvh; }
   button { font:inherit; color:inherit; background:none; border:0; cursor:pointer; }
   .oculto { display:none !important; }
 
-  /* --- pantalla de importar --- */
-  #importar { padding:28px 22px; max-width:520px; margin:0 auto; line-height:1.45; }
-  #importar h1 { font-size:28px; margin:8px 0 6px; }
+  /* luces de discoteca (solo fiesta): manchas de neon que se mueven despacio, sin tocar el audio */
+  .luces { position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden; opacity:0; transition:opacity .8s; }
+  body[data-modo="fiesta"] .luces { opacity:1; }
+  .luces i { position:absolute; width:70vmax; height:70vmax; border-radius:50%; filter:blur(70px); opacity:.28; }
+  .luces i:nth-child(1) { background:var(--morado); left:-30vmax; top:-25vmax; animation:flota1 18s ease-in-out infinite alternate; }
+  .luces i:nth-child(2) { background:var(--amarillo); right:-35vmax; top:20vh; opacity:.14; animation:flota2 23s ease-in-out infinite alternate; }
+  .luces i:nth-child(3) { background:var(--rosa); left:-10vmax; bottom:-45vmax; opacity:.16; animation:flota1 27s ease-in-out infinite alternate-reverse; }
+  @keyframes flota1 { to { transform:translate(18vmax,14vmax) scale(1.15); } }
+  @keyframes flota2 { to { transform:translate(-16vmax,-10vmax) scale(.9); } }
+  .pausado .luces i { animation-play-state:paused; }
+
+  /* barra de arriba (oscura en los dos temas: la hora del iPhone se ve en blanco) */
+  .arriba { position:sticky; top:0; z-index:4; background:var(--barraTop);
+    padding:calc(env(safe-area-inset-top) + 10px) 16px 12px; display:flex; align-items:center; gap:10px; }
+  body[data-modo="normal"] .arriba { box-shadow:0 6px 20px #1d153033; }
+  .logo { font-weight:900; letter-spacing:-.5px; font-size:22px; color:#fff; display:flex; align-items:baseline; gap:6px; }
+  .logo b { background:linear-gradient(180deg,var(--amarillo),var(--morado)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  body[data-modo="fiesta"] .logo b { filter:drop-shadow(0 0 6px #b046ffaa); }
+  .logo span { font-size:13px; font-weight:600; color:#cfc8e6; letter-spacing:.3px; }
+  .modos { margin-left:auto; display:flex; background:#ffffff14; border:1px solid #ffffff22; border-radius:999px; padding:3px; }
+  .modos button { display:flex; align-items:center; gap:5px; padding:6px 12px; border-radius:999px; font-size:13px; color:#cfc8e6; }
+  .modos svg { width:15px; height:15px; fill:currentColor; }
+  .modos button.activo[data-m="normal"] { background:#fff; color:#1d1530; font-weight:700; }
+  .modos button.activo[data-m="fiesta"] { background:var(--amarillo); color:#120f1d; font-weight:700; box-shadow:0 0 14px #ffe14d99; }
+  .menuB { width:36px; height:36px; display:grid; place-items:center; color:#cfc8e6; border-radius:50%; }
+  .menuB svg { width:22px; height:22px; fill:currentColor; }
+
+  main { position:relative; z-index:1; max-width:540px; margin:0 auto; }
+
+  /* ---------- reproductor ---------- */
+  .ahora { padding:18px 22px 8px; text-align:center; }
+  .portadaCaja { position:relative; width:min(76vw, 330px); aspect-ratio:1; margin:6px auto 18px; }
+  .portada { width:100%; height:100%; border-radius:22px; object-fit:cover; display:block; background:var(--panel2);
+    box-shadow:var(--halo); transition:box-shadow .5s, transform .3s; }
+  body[data-modo="fiesta"] .sonando .portada { animation:latido var(--pulso) ease-out infinite; }
+  @keyframes latido { 0% { box-shadow:0 0 0 2px #ffe14d, 0 0 38px #ffe14dcc, 0 0 90px #b046ffaa; }
+                      60%,100% { box-shadow:0 0 0 1px #ffe14d88, 0 0 18px #ffe14d55, 0 0 40px #b046ff44; } }
+  .sinPortada { position:absolute; inset:0; border-radius:22px; display:grid; place-items:center; font-weight:900; font-size:96px;
+    letter-spacing:-4px; background:radial-gradient(circle at 30% 20%, #b046ff55, transparent 60%), var(--panel2); color:var(--acento); }
+  .titulo { font-size:24px; font-weight:800; line-height:1.15; letter-spacing:-.3px; display:flex; align-items:center; justify-content:center; gap:10px; }
+  .titulo span { overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .eq { display:none; gap:3px; align-items:flex-end; height:18px; flex:none; }
+  body[data-modo="fiesta"] .eq { display:flex; }
+  .eq i { width:4px; height:30%; border-radius:2px; background:linear-gradient(var(--amarillo),var(--morado)); }
+  .sonando .eq i { animation:eq var(--pulso) ease-in-out infinite; }
+  .eq i:nth-child(2) { animation-delay:calc(var(--pulso) * -.25) !important; }
+  .eq i:nth-child(3) { animation-delay:calc(var(--pulso) * -.5) !important; }
+  .eq i:nth-child(4) { animation-delay:calc(var(--pulso) * -.75) !important; }
+  @keyframes eq { 0%,100% { height:25%; } 50% { height:100%; } }
+  .artistas { color:var(--suave); font-size:15px; margin-top:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .chips { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; justify-content:center; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; background:var(--chip); color:var(--suave); font-weight:600; }
+  body[data-modo="fiesta"] .chip { border:1px solid #b046ff55; color:#e6dcff; }
+  body[data-modo="fiesta"] .chip:first-child { border-color:#ffe14d88; color:var(--amarillo); }
+  .barra { margin-top:16px; height:28px; position:relative; touch-action:none; }
+  .barra .riel { position:absolute; left:0; right:0; top:12px; height:5px; border-radius:3px; background:var(--linea); }
+  .barra .lleno { position:absolute; left:0; top:12px; height:5px; border-radius:3px; width:0;
+    background:linear-gradient(90deg,var(--acento2),var(--acento)); }
+  body[data-modo="fiesta"] .barra .lleno { box-shadow:0 0 10px #b046ffaa; }
+  .barra .bola { position:absolute; top:6px; width:17px; height:17px; margin-left:-8px; border-radius:50%; left:0;
+    background:var(--texto); box-shadow:0 2px 8px #0004; }
+  body[data-modo="fiesta"] .barra .bola { background:var(--amarillo); box-shadow:0 0 12px var(--amarillo); }
+  .tiempos { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); font-variant-numeric:tabular-nums; }
+  .mandos { display:grid; grid-template-columns:48px 1fr auto 1fr 48px; align-items:center; margin-top:4px; }
+  .mandos button { width:56px; height:56px; display:grid; place-items:center; border-radius:50%; justify-self:center; }
+  .mandos button:active { background:#8882; }
+  .mandos svg { width:30px; height:30px; fill:currentColor; }
+  .mandos .play { width:76px; height:76px; background:var(--boton); color:var(--botonTxt); box-shadow:var(--brillo); }
+  body[data-modo="fiesta"] .mandos .play { box-shadow:0 0 0 1px #fff6, 0 0 26px #ffe14daa; }
+  .mandos .play svg { width:34px; height:34px; }
+  .mandos .peq { width:44px; height:44px; color:var(--suave); }
+  .mandos .peq svg { width:22px; height:22px; }
+  .mandos .peq.on { color:var(--acento); }
+  .siguiente { margin-top:6px; font-size:13px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+  .total { margin:14px 22px 0; font-size:12px; color:var(--suave); display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+  .buscar { margin:10px 16px 6px; }
+  .buscar input { width:100%; padding:12px 16px; border-radius:14px; border:1px solid var(--linea);
+    background:var(--panel); color:var(--texto); font-size:16px; outline:none; }
+  .buscar input:focus { border-color:var(--acento); }
+  #lista { padding:0 8px calc(24px + env(safe-area-inset-bottom)); }
+  .item { display:flex; align-items:center; gap:12px; padding:7px 10px; border-radius:14px; width:100%; text-align:left; }
+  .item:active { background:#8881; }
+  .item .mini { width:46px; height:46px; border-radius:9px; flex:none; object-fit:cover; background:var(--panel2); }
+  .item .txt { min-width:0; flex:1; }
+  .item .t { font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .item .a { font-size:13px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px; }
+  .item .g { font-size:11px; color:var(--suave); flex:none; font-variant-numeric:tabular-nums; }
+  .item.actual { background:var(--panel); box-shadow:var(--brillo); }
+  .item.actual .t { color:var(--acento); }
+  body[data-modo="fiesta"] .item.actual .t { color:var(--amarillo); text-shadow:0 0 10px #ffe14d88; }
+
+  /* ---------- importar ---------- */
+  #importar { position:relative; z-index:1; padding:28px 22px; max-width:520px; margin:0 auto; line-height:1.45; }
+  #importar h1 { font-size:30px; margin:14px 0 6px; letter-spacing:-.5px; }
   #importar p, #importar li { color:var(--suave); font-size:15px; }
   #importar ol { padding-left:20px; }
   #importar b { color:var(--texto); }
-  .grande { display:block; width:100%; padding:16px; border-radius:14px; font-size:17px; font-weight:600;
-    background:linear-gradient(135deg,var(--acento),var(--acento2)); color:#fff; margin:18px 0 8px; }
-  .aviso { background:var(--panel); border:1px solid var(--linea); border-radius:12px; padding:12px 14px;
-    font-size:14px; color:var(--suave); }
+  .grande { display:block; width:100%; padding:17px; border-radius:16px; font-size:17px; font-weight:700;
+    background:var(--boton); color:var(--botonTxt); margin:18px 0 8px; box-shadow:var(--brillo); }
+  .aviso { background:var(--panel); border:1px solid var(--linea); border-radius:14px; padding:12px 14px; font-size:14px; color:var(--suave); }
   #progresoImport { margin-top:12px; font-size:14px; color:var(--texto); }
 
-  /* --- reproductor --- */
-  #app { display:flex; flex-direction:column; height:100dvh;
-    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); margin-top:calc(-1 * env(safe-area-inset-top)); }
-  .arriba { display:flex; align-items:center; justify-content:space-between; padding:12px 18px 4px; }
-  .arriba .marca { font-weight:700; letter-spacing:.3px; }
-  .arriba .marca span { background:linear-gradient(135deg,var(--acento),var(--acento2));
-    -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .arriba button { color:var(--suave); font-size:14px; padding:6px 8px; }
-  .ahora { margin:8px 16px 0; padding:18px 18px 14px; border-radius:20px;
-    background:radial-gradient(120% 140% at 0% 0%, #ff3d7f33, transparent 60%),
-               radial-gradient(120% 140% at 100% 100%, #8a5cff33, transparent 60%), var(--panel);
-    border:1px solid var(--linea); }
-  .disco { width:64px; height:64px; border-radius:50%; flex:none;
-    background:repeating-radial-gradient(circle,#222 0 2px,#111 2px 4px); position:relative; box-shadow:0 6px 20px #0008; }
-  .disco::after { content:""; position:absolute; inset:24px; border-radius:50%;
-    background:linear-gradient(135deg,var(--acento),var(--acento2)); }
-  .sonando .disco { animation:gira 3s linear infinite; }
-  @keyframes gira { to { transform:rotate(360deg); } }
-  .fila { display:flex; gap:14px; align-items:center; }
-  .titulo { font-size:21px; font-weight:700; line-height:1.2; overflow:hidden; display:-webkit-box;
-    -webkit-line-clamp:2; -webkit-box-orient:vertical; }
-  .artistas { color:var(--suave); font-size:14px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .chips { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
-  .chip { font-size:12px; padding:3px 9px; border-radius:999px; background:#ffffff12; color:#ddd; }
-  .barra { margin-top:14px; height:28px; position:relative; touch-action:none; }
-  .barra .riel { position:absolute; left:0; right:0; top:12px; height:4px; border-radius:2px; background:#ffffff1f; }
-  .barra .lleno { position:absolute; left:0; top:12px; height:4px; border-radius:2px; width:0;
-    background:linear-gradient(90deg,var(--acento),var(--acento2)); }
-  .barra .bola { position:absolute; top:7px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#fff; left:0; }
-  .tiempos { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); font-variant-numeric:tabular-nums; }
-  .mandos { display:flex; justify-content:center; align-items:center; gap:34px; margin-top:6px; }
-  .mandos button { width:52px; height:52px; display:grid; place-items:center; border-radius:50%; }
-  .mandos button:active { background:#ffffff14; }
-  .mandos .play { width:68px; height:68px; background:#fff; color:#111; }
-  .mandos svg { width:28px; height:28px; fill:currentColor; }
-  .mandos .play svg { width:32px; height:32px; }
-  .siguiente { margin-top:8px; font-size:13px; color:var(--suave); text-align:center;
-    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .total { margin:10px 18px 0; font-size:12px; color:var(--suave); display:flex; justify-content:space-between; }
-  .buscar { margin:10px 16px 6px; }
-  .buscar input { width:100%; padding:11px 14px; border-radius:12px; border:1px solid var(--linea);
-    background:var(--panel); color:var(--texto); font-size:16px; outline:none; }
-  #lista { flex:1; overflow-y:auto; padding:0 8px 16px; -webkit-overflow-scrolling:touch; }
-  .item { display:flex; align-items:center; gap:12px; padding:10px 10px; border-radius:12px; width:100%; text-align:left; }
-  .item:active { background:#ffffff0d; }
-  .item .num { width:30px; text-align:right; color:var(--suave); font-size:13px; font-variant-numeric:tabular-nums; flex:none; }
-  .item .txt { min-width:0; flex:1; }
-  .item .t { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .item .a { font-size:13px; color:var(--suave); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .item .g { font-size:11px; color:var(--suave); flex:none; }
-  .item.actual { background:#ff3d7f1a; }
-  .item.actual .t { color:var(--acento); font-weight:600; }
-  #menu { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; z-index:5; }
-  #menu .hoja { width:100%; background:var(--panel); border-radius:18px 18px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); }
-  #menu .hoja button { display:block; width:100%; text-align:left; padding:14px 6px; border-bottom:1px solid var(--linea); font-size:16px; }
+  /* ---------- menu ---------- */
+  #menu { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; z-index:9; }
+  #menu .hoja { width:100%; background:var(--panel); border-radius:22px 22px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); }
+  #menu .hoja button { display:block; width:100%; text-align:left; padding:15px 6px; border-bottom:1px solid var(--linea); font-size:16px; }
   #menu .hoja p { color:var(--suave); font-size:13px; margin:12px 6px 0; }
-  .modos { display:flex; gap:4px; background:var(--panel); border:1px solid var(--linea); border-radius:999px; padding:3px; }
-  .modos button { padding:6px 14px; border-radius:999px; font-size:14px; color:var(--suave); }
-  .modos button.activo { background:linear-gradient(135deg,var(--acento),var(--acento2)); color:#fff; font-weight:600; }
-  .modos.import { margin:4px 0 14px; width:max-content; }
-  .extra { display:flex; justify-content:center; margin-top:6px; }
-  .extra button { font-size:13px; color:var(--suave); padding:6px 12px; border-radius:999px; border:1px solid var(--linea); }
-  .extra button.on { color:#fff; border-color:var(--acento); background:#ff3d7f22; }
-  .toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%);
-    background:#2b2b35; color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; z-index:9; max-width:90vw; }
+
+  /* ---------- ambiente: el color de la portada tine el fondo ---------- */
+  .ambiente { position:fixed; left:0; right:0; top:0; height:75vh; z-index:0; pointer-events:none;
+    background-color:#7c4ddb; transition:background-color 1.2s ease;
+    -webkit-mask-image:linear-gradient(#000 0%, #0008 45%, transparent 100%); mask-image:linear-gradient(#000 0%, #0008 45%, transparent 100%); }
+  body[data-modo="normal"] .ambiente { opacity:.30; }
+  body[data-modo="fiesta"] .ambiente { opacity:.16; }
+  .aura { position:fixed; left:50%; top:90px; width:120vw; max-width:760px; aspect-ratio:1; transform:translateX(-50%);
+    z-index:0; pointer-events:none; filter:blur(70px) saturate(1.7); opacity:0; transition:opacity 1s; object-fit:cover; border-radius:50%; }
+  body[data-modo="fiesta"] .aura.vista { opacity:.42; }
+  /* manchas suaves en el modo de dia */
+  .pastel { position:fixed; inset:0; z-index:0; pointer-events:none; overflow:hidden; transition:opacity .8s; }
+  body[data-modo="fiesta"] .pastel { opacity:0; }
+  .pastel i { position:absolute; border-radius:50%; filter:blur(50px); opacity:.35; }
+  .pastel i:nth-child(1) { width:55vmax; height:55vmax; background:#ffe98a; right:-25vmax; top:35vh; animation:flota2 26s ease-in-out infinite alternate; }
+  .pastel i:nth-child(2) { width:45vmax; height:45vmax; background:#d9c6ff; left:-20vmax; top:60vh; animation:flota1 31s ease-in-out infinite alternate; }
+
+  /* ---------- laseres y destellos (fiesta), al pulso de la cancion ---------- */
+  .luces b { position:absolute; top:-10vh; width:3px; height:140vh; border-radius:3px; opacity:.0; mix-blend-mode:screen;
+    transform-origin:50% 0; background:linear-gradient(#fff0, var(--c) 30%, #fff0); filter:drop-shadow(0 0 6px var(--c)); }
+  .luces b:nth-of-type(1) { left:8%; --c:var(--morado); animation:laser calc(var(--pulso) * 16) ease-in-out infinite alternate; }
+  .luces b:nth-of-type(2) { left:92%; --c:var(--amarillo); animation:laser2 calc(var(--pulso) * 12) ease-in-out infinite alternate; }
+  .luces b:nth-of-type(3) { left:50%; --c:var(--rosa); animation:laser calc(var(--pulso) * 20) ease-in-out infinite alternate-reverse; }
+  body[data-modo="fiesta"] .sonandoTodo .luces b, body[data-modo="fiesta"]:not(.pausado) .luces b { opacity:.55; }
+  @keyframes laser { from { transform:rotate(-38deg); } to { transform:rotate(30deg); } }
+  @keyframes laser2 { from { transform:rotate(34deg); } to { transform:rotate(-26deg); } }
+  .destello { position:fixed; inset:0; z-index:0; pointer-events:none; opacity:0;
+    background:radial-gradient(circle at 50% 30%, #b046ff40, transparent 60%); }
+  body[data-modo="fiesta"]:not(.pausado) .destello { animation:destello calc(var(--pulso) * 4) ease-out infinite; }
+  @keyframes destello { 0% { opacity:1; } 30%,100% { opacity:0; } }
+  .pausado .luces b { animation-play-state:paused; }
+
+  /* ---------- disco de vinilo que sale de la portada y gira ---------- */
+  .portadaCaja { transition:transform .6s cubic-bezier(.2,.8,.2,1); }
+  .sonando .portadaCaja { transform:translateX(-9%); }
+  .vinilo { position:absolute; top:5%; left:5%; width:90%; height:90%; border-radius:50%; z-index:0;
+    background:radial-gradient(circle, transparent 0 17%, #0000 17.5%),
+      repeating-radial-gradient(circle, #151318 0 2px, #222027 2px 4px);
+    box-shadow:0 8px 30px #0006; transition:transform .7s cubic-bezier(.2,.8,.2,1); }
+  .vinilo::before { content:""; position:absolute; inset:32%; border-radius:50%; background:var(--etiqueta, #7c4ddb) center/cover;
+    box-shadow:0 0 0 3px #0008; }
+  .vinilo::after { content:""; position:absolute; inset:48.5%; border-radius:50%; background:var(--fondo); }
+  .sonando .vinilo { transform:translateX(36%); }
+  .vinilo .giro { position:absolute; inset:0; border-radius:50%;
+    background:conic-gradient(from 0deg, #fff0 0 20%, #ffffff14 25%, #fff0 30% 70%, #ffffff10 75%, #fff0 80%); }
+  .sonando .vinilo .giro { animation:gira 1.8s linear infinite; }
+  @keyframes gira { to { transform:rotate(360deg); } }
+  .portada, .sinPortada { position:relative; z-index:1; }
+  .portadaCaja.cambio .portada { animation:entra .6s cubic-bezier(.2,.8,.2,1); }
+  @keyframes entra { from { opacity:.2; transform:scale(.92) rotate(-1.5deg); } to { opacity:1; transform:none; } }
+  .titulo.cambio, .artistas.cambio { animation:sube .5s cubic-bezier(.2,.8,.2,1); }
+  @keyframes sube { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+
+  /* espectro bajo la portada (fiesta) */
+  .espectro { display:none; height:28px; margin:-6px auto 12px; width:min(76vw, 330px); gap:3px; align-items:flex-end; justify-content:center; }
+  body[data-modo="fiesta"] .espectro { display:flex; }
+  .espectro i { flex:1; max-width:8px; height:15%; border-radius:3px 3px 1px 1px; background:linear-gradient(var(--amarillo), var(--morado));
+    box-shadow:0 0 8px #b046ff88; opacity:.85; }
+  .sonando .espectro i { animation:eq calc(var(--pulso) * var(--v, 1)) ease-in-out infinite; animation-delay:calc(var(--pulso) * var(--d, 0) * -1); }
+
+  /* etiqueta "sonando ahora" */
+  .ahoraTxt { font-size:11px; font-weight:800; letter-spacing:2px; text-transform:uppercase; color:var(--suave); margin-bottom:6px; }
+  body[data-modo="fiesta"] .ahoraTxt { color:var(--amarillo); text-shadow:0 0 10px #ffe14d99; }
+
+  /* anillo que late en el boton de play (fiesta) */
+  .mandos .play { position:relative; }
+  .mandos .play::after { content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--amarillo); opacity:0; }
+  body[data-modo="fiesta"] .sonando .mandos .play::after { animation:anillo var(--pulso) ease-out infinite; }
+  @keyframes anillo { from { opacity:.9; transform:scale(1); } to { opacity:0; transform:scale(1.45); } }
+  /* brillo que recorre la barra (fiesta) */
+  body[data-modo="fiesta"] .sonando .barra .lleno { background:linear-gradient(90deg,var(--amarillo),var(--morado),var(--rosa),var(--amarillo));
+    background-size:300% 100%; animation:brilloBarra calc(var(--pulso) * 8) linear infinite; }
+  @keyframes brilloBarra { to { background-position:300% 0; } }
+  /* dia: chips y botones con el color de la portada */
+  body[data-modo="normal"] .chip { background:color-mix(in srgb, var(--tinte, #7c4ddb) 14%, #fff); color:color-mix(in srgb, var(--tinte, #7c4ddb) 70%, #222); }
+  body[data-modo="normal"] .mandos .play { background:color-mix(in srgb, var(--tinte, #1d1530) 45%, #1d1530); }
+  body[data-modo="normal"] .barra .lleno { background:linear-gradient(90deg, color-mix(in srgb, var(--tinte, #7c4ddb) 60%, #fff), var(--tinte, #7c4ddb)); }
+  body[data-modo="normal"] .portada { box-shadow:0 22px 50px color-mix(in srgb, var(--tinte, #3b2a6b) 45%, transparent); }
+  /* la lista entra escalonada */
+  .item { animation:sube .45s cubic-bezier(.2,.8,.2,1) both; }
+
+  @media (prefers-reduced-motion: reduce) { .luces i, .luces b, .sonando .portada, .sonando .eq i, .sonando .espectro i, .vinilo .giro, .destello, .item { animation:none !important; } }
 </style>
 </head>
-<body>
+<body data-modo="fiesta" class="pausado">
+<div class="ambiente" id="ambiente" aria-hidden="true"></div>
+<img class="aura" id="aura" alt="" aria-hidden="true">
+<div class="pastel" aria-hidden="true"><i></i><i></i></div>
+<div class="luces" aria-hidden="true"><i></i><i></i><i></i><b></b><b></b><b></b></div>
+<div class="destello" aria-hidden="true"></div>
+
+<header class="arriba">
+  <div class="logo"><b>BR</b><span>DjBrrr</span></div>
+  <div class="modos" id="modos">
+    <button data-m="normal" aria-label="Modo normal"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0-5 1.5 3h-3L12 2zm0 20-1.5-3h3L12 22zM2 12l3-1.5v3L2 12zm20 0-3 1.5v-3l3 1.5zM4.9 4.9l3.2 1.1-2.1 2.1-1.1-3.2zm14.2 14.2-3.2-1.1 2.1-2.1 1.1 3.2zM4.9 19.1 6 15.9l2.1 2.1-3.2 1.1zM19.1 4.9 18 8.1 15.9 6l3.2-1.1z"/></svg>Normal</button>
+    <button data-m="fiesta" aria-label="Modo fiesta"><svg viewBox="0 0 24 24"><path d="M14.5 2.5A9.5 9.5 0 1 0 21.5 16 7.5 7.5 0 0 1 14.5 2.5z"/></svg>Fiesta</button>
+  </div>
+  <button class="menuB" id="botonMenu" aria-label="Opciones"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
+</header>
 
 <section id="importar" class="oculto">
-  <div class="modos import" id="modosImport"><button data-m="normal">Normal</button><button data-m="fiesta">Fiesta</button></div>
-  <h1 id="impTitulo">Sesión DJ</h1>
+  <h1 id="impTitulo">Modo fiesta</h1>
   <p id="impTexto">Tu música sin anuncios, sin internet y con la pantalla bloqueada.</p>
   <button class="grande" id="botonImportar">Importar</button>
   <input type="file" id="archivo" class="oculto">
@@ -115,38 +252,36 @@
     <li>Toca <b>Explorar</b> y elige el archivo (<b id="impArchivo">fiesta.m4a</b>) donde lo hayas guardado: <b>En mi iPhone</b>, <b>iCloud Drive</b> o <b>Drive</b>.</li>
     <li>Espera a que diga <b>“Listo”</b>. Se guarda dentro de la app: no hace falta repetirlo.</li>
   </ol>
-  <div class="aviso">Ábrela siempre desde el <b>icono de la pantalla de inicio</b> (Safari → Compartir →
-    “Añadir a pantalla de inicio”). Safari y el icono guardan las cosas por separado.</div>
+  <div class="aviso">Ábrela siempre desde el <b>icono de la pantalla de inicio</b>. Safari y el icono guardan las cosas por separado.</div>
 </section>
 
-<section id="app" class="oculto">
-  <div class="arriba">
-    <div class="modos" id="modosApp"><button data-m="normal">Normal</button><button data-m="fiesta">Fiesta</button></div>
-    <button id="botonMenu" aria-label="Opciones">Opciones</button>
-  </div>
+<main id="app" class="oculto">
   <div class="ahora" id="ahora">
-    <div class="fila">
-      <div class="disco"></div>
-      <div style="min-width:0;flex:1">
-        <div class="titulo" id="titulo">—</div>
-        <div class="artistas" id="artistas"></div>
-      </div>
+    <div class="portadaCaja" id="portadaCaja">
+      <div class="vinilo" id="vinilo" aria-hidden="true"><div class="giro"></div></div>
+      <div class="sinPortada" id="sinPortada">BR</div>
+      <img class="portada" id="portada" alt="" decoding="async">
     </div>
+    <div class="espectro" id="espectro" aria-hidden="true"></div>
+    <div class="ahoraTxt" id="ahoraTxt">Sonando ahora</div>
+    <div class="titulo" id="tituloCaja"><span id="titulo">—</span><div class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+    <div class="artistas" id="artistas"></div>
     <div class="chips" id="chips"></div>
     <div class="barra" id="barra"><div class="riel"></div><div class="lleno" id="lleno"></div><div class="bola" id="bola"></div></div>
     <div class="tiempos"><span id="tAct">0:00</span><span id="tTot">0:00</span></div>
     <div class="mandos">
-      <button id="anterior" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+      <button id="aleatorio" class="peq" aria-label="Aleatorio"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.2l-3 3.4-1.4-1.6L13.9 6H17V3zM3 6h4.1l9.1 10H17v-3l4 4-4 4v-3h-2.2l-9-10H3V6zm0 12v-2h2.8l2.3-2.6 1.4 1.6L6.7 18H3z"/></svg></button>
+      <button id="anterior" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 5h2.2v14H6zM20 5v14L9 12z"/></svg></button>
       <button id="play" class="play" aria-label="Reproducir"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l14-8z"/></svg></button>
-      <button id="siguienteB" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button id="siguienteB" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M15.8 5H18v14h-2.2zM4 5v14l11-7z"/></svg></button>
+      <span></span>
     </div>
-    <div class="extra" id="extra"><button id="aleatorio">Aleatorio: no</button></div>
     <div class="siguiente" id="siguienteTxt"></div>
   </div>
   <div class="total"><span id="posSesion"></span><span id="durSesion"></span></div>
   <div class="buscar"><input id="buscar" type="search" placeholder="Buscar canción o artista" autocomplete="off"></div>
   <div id="lista"></div>
-</section>
+</main>
 
 <div id="menu" class="oculto">
   <div class="hoja">
@@ -171,10 +306,12 @@ const GENEROS = { clasico: "Reggaeton clásico", reggaeton: "Reggaeton", trap: "
   urbano_es: "Urbano español", calle: "Calle", fiesta: "Fiesta" };
 // dos modos, cada uno con su archivo y su posicion (la fiesta usa las claves de siempre)
 const MODOS = {
-  fiesta: { audio: "audio", datos: "sesion", pos: "sesion-dj-posicion", archivo: "fiesta.m4a",
-    titulo: "Modo fiesta", texto: "La sesión de mezclas, como un DJ. Sin anuncios, sin internet y con la pantalla bloqueada." },
-  normal: { audio: "audio-normal", datos: "sesion-normal", pos: "sesion-dj-posicion-normal", archivo: "normal.m4a",
-    titulo: "Modo normal", texto: "Tus canciones enteras, como en Spotify. Sin anuncios, sin internet y con la pantalla bloqueada." },
+  fiesta: { audio: "audio", datos: "sesion", pos: "sesion-dj-posicion", archivo: "fiesta.m4a", color: "#06050b",
+    titulo: "Modo fiesta", album: "DjBrrr · Modo fiesta",
+    texto: "La sesión de mezclas, como un DJ. Sin anuncios, sin internet y con la pantalla bloqueada." },
+  normal: { audio: "audio-normal", datos: "sesion-normal", pos: "sesion-dj-posicion-normal", archivo: "normal.m4a", color: "#1d1530",
+    titulo: "Modo normal", album: "DjBrrr · Modo normal",
+    texto: "Tus canciones enteras, como en Spotify. Sin anuncios, sin internet y con la pantalla bloqueada." },
 };
 let modo = localStorage.getItem("sesion-dj-modo") === "normal" ? "normal" : "fiesta";
 let sesion = null, canciones = [], actual = -1, urlAudio = null, arrastrando = false;
@@ -210,7 +347,7 @@ async function dbGet(clave) {
 
 // ---------- leer la lista de canciones que va dentro del audio ----------
 async function leerLista(archivo) {
-  // la lista va en el indice del archivo (caja "moov", al principio); con muchas horas ocupa varios MB
+  // la lista va en el indice del archivo (caja "moov", al principio); con portadas ocupa varios MB
   let inicio = 0, fin = Math.min(archivo.size, 4 * 1024 * 1024), pos = 0;
   for (let i = 0; i < 12 && pos + 8 <= archivo.size; i++) {
     const h = new DataView(await archivo.slice(pos, pos + 16).arrayBuffer());
@@ -278,21 +415,111 @@ function finDe(k) {
   return k + 1 < canciones.length ? canciones[k + 1].dominante : sesion.duracion;
 }
 
+// lista: se pinta por tandas para que con 200+ portadas no se trabe
+let pintado = 0;
+function filaDe(c, k) {
+  const b = document.createElement("button");
+  b.className = "item" + (k === actual ? " actual" : "");
+  b.dataset.k = k;
+  b.innerHTML = `<img class="mini" alt="" loading="lazy" decoding="async"><span class="txt"><div class="t"></div><div class="a"></div></span><span class="g"></span>`;
+  const img = b.querySelector("img");
+  if (c.portada) img.src = c.portada; else img.style.visibility = "hidden";
+  b.querySelector(".t").textContent = c.t;
+  b.querySelector(".a").textContent = c.a;
+  b.querySelector(".g").textContent = c.anio || "";
+  return b;
+}
 function pintarLista() {
   const filtro = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const frag = document.createDocumentFragment();
-  canciones.forEach((c, k) => {
-    if (filtro && !c._busca.includes(filtro)) return;
-    const b = document.createElement("button");
-    b.className = "item" + (k === actual ? " actual" : "");
-    b.dataset.k = k;
-    b.innerHTML = `<span class="num">${k + 1}</span><span class="txt"><div class="t"></div><div class="a"></div></span><span class="g"></span>`;
-    b.querySelector(".t").textContent = c.t;
-    b.querySelector(".a").textContent = c.a;
-    b.querySelector(".g").textContent = c.anio || "";
-    frag.appendChild(b);
-  });
+  canciones.forEach((c, k) => { if (!filtro || c._busca.includes(filtro)) frag.appendChild(filaDe(c, k)); });
   $("lista").replaceChildren(frag);
+  pintado = canciones.length;
+}
+
+function ponerPortada(c) {
+  const img = $("portada");
+  if (c.portada) { img.src = c.portada; img.classList.remove("oculto"); $("sinPortada").classList.add("oculto"); }
+  else { img.removeAttribute("src"); img.classList.add("oculto"); $("sinPortada").classList.remove("oculto"); }
+  $("vinilo").style.setProperty("--etiqueta", c.portada ? `url("${c.portada}")` : "#7c4ddb");
+  const aura = $("aura");
+  if (c.portada) { aura.src = c.portada; aura.classList.add("vista"); } else aura.classList.remove("vista");
+  // animacion de entrada de la portada y del titulo
+  for (const id of ["portadaCaja", "tituloCaja", "artistas"]) {
+    const el = $(id); el.classList.remove("cambio"); void el.offsetWidth; el.classList.add("cambio");
+  }
+  colorDe(c).then((rgb) => {
+    if (canciones[actual] !== c) return;
+    const col = `rgb(${rgb.join(",")})`;
+    $("ambiente").style.backgroundColor = col;
+    document.body.style.setProperty("--tinte", col);
+  });
+  arteBloqueo(c).then((src) => {
+    if (canciones[actual] !== c || !("mediaSession" in navigator) || !navigator.mediaSession.metadata) return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: c.a, album: MODOS[modo].album,
+      artwork: [{ src, sizes: "512x512", type: "image/jpeg" }] });
+  }).catch(() => {});
+}
+
+// color principal de una portada (el mas vivo), para tenir el fondo
+const colores = new Map();
+function cargarImg(src) {
+  return new Promise((ok, ko) => { const im = new Image(); im.onload = () => ok(im); im.onerror = ko; im.src = src; });
+}
+async function colorDe(c) {
+  if (!c.portada) return [124, 77, 219];
+  if (colores.has(c.portada)) return colores.get(c.portada);
+  const im = await cargarImg(c.portada);
+  const cv = document.createElement("canvas"); cv.width = cv.height = 24;
+  const g = cv.getContext("2d"); g.drawImage(im, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data;
+  let r = 0, gg = 0, b = 0, w = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+    const peso = (mx - mn) / 255 * (mx / 255) + 0.02;  // colores vivos y claros pesan mas
+    r += d[i] * peso; gg += d[i + 1] * peso; b += d[i + 2] * peso; w += peso;
+  }
+  let rgb = [r / w, gg / w, b / w];
+  const mx = Math.max(...rgb);  // subir el brillo para que se note el tinte
+  if (mx < 170) rgb = rgb.map((v) => v * 170 / Math.max(1, mx));
+  const viveza = Math.max(...rgb) - Math.min(...rgb);
+  if (viveza < 60) {  // portada sin color vivo (blanco y negro, marrones): se mezcla con el morado de la marca
+    const k = 1 - viveza / 60;
+    rgb = rgb.map((v, i) => v * (1 - 0.6 * k) + [140, 80, 230][i] * 0.6 * k);
+  }
+  rgb = rgb.map((v) => Math.round(Math.min(255, v)));
+  colores.set(c.portada, rgb);
+  return rgb;
+}
+
+// imagen de la pantalla bloqueada: la portada con un marco (neon en fiesta) y la marca BR
+async function arteBloqueo(c) {
+  if (!c.portada) return "icono-512.png";
+  const im = await cargarImg(c.portada);
+  const N = 512, cv = document.createElement("canvas"); cv.width = cv.height = N;
+  const g = cv.getContext("2d");
+  const fiesta = modo === "fiesta";
+  g.fillStyle = fiesta ? "#06050b" : "#ffffff"; g.fillRect(0, 0, N, N);
+  const m = fiesta ? 22 : 16;
+  g.save();
+  if (fiesta) { g.shadowColor = "#b046ff"; g.shadowBlur = 28; }
+  g.drawImage(im, m, m, N - 2 * m, N - 2 * m);
+  g.restore();
+  if (fiesta) {
+    const gr = g.createLinearGradient(0, 0, N, N); gr.addColorStop(0, "#ffe14d"); gr.addColorStop(1, "#b046ff");
+    g.strokeStyle = gr; g.lineWidth = 6; g.shadowColor = "#ffe14d"; g.shadowBlur = 16;
+    g.strokeRect(m - 3, m - 3, N - 2 * m + 6, N - 2 * m + 6);
+    g.shadowBlur = 0;
+  }
+  // marca "BR" abajo a la derecha
+  g.font = "900 44px -apple-system, Arial Black, sans-serif";
+  const tw = g.measureText("BR").width;
+  const x = N - m - tw - 22, y = N - m - 22;
+  g.fillStyle = "#000a"; g.beginPath(); g.roundRect(x - 12, y - 44, tw + 24, 56, 14); g.fill();
+  const gl = g.createLinearGradient(0, y - 40, 0, y); gl.addColorStop(0, "#ffe14d"); gl.addColorStop(1, "#b046ff");
+  g.fillStyle = gl; if (fiesta) { g.shadowColor = "#b046ff"; g.shadowBlur = 12; }
+  g.fillText("BR", x, y);
+  return cv.toDataURL("image/jpeg", 0.88);
 }
 
 function marcarActual(k) {
@@ -301,6 +528,9 @@ function marcarActual(k) {
   const c = canciones[k];
   $("titulo").textContent = c.t;
   $("artistas").textContent = c.a;
+  ponerPortada(c);
+  // las animaciones de la fiesta van al pulso de la cancion (solo dibujo: el audio no se toca)
+  document.documentElement.style.setProperty("--pulso", (c.bpm ? 60 / c.bpm : 0.63).toFixed(3) + "s");
   $("chips").innerHTML = "";
   [GENEROS[c.genero] || c.genero, c.anio, c.bpm && modo === "fiesta" ? Math.round(c.bpm) + " BPM" : null, `${k + 1} / ${canciones.length}`]
     .filter(Boolean).forEach((x) => { const s = document.createElement("span"); s.className = "chip"; s.textContent = x; $("chips").appendChild(s); });
@@ -311,10 +541,10 @@ function marcarActual(k) {
   const el = document.querySelector(`.item[data-k="${k}"]`);
   if (el) el.classList.add("actual");
   if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: c.t, artist: c.a, album: modo === "fiesta" ? "Sesión DJ" : "Mi música",
-      artwork: [{ src: "icono-512.png", sizes: "512x512", type: "image/png" }],
-    });
+    // pantalla bloqueada: portada de la cancion que suena
+    const arte = c.portada ? [{ src: c.portada, sizes: "320x320", type: "image/jpeg" }]
+      : [{ src: "icono-512.png", sizes: "512x512", type: "image/png" }];
+    navigator.mediaSession.metadata = new MediaMetadata({ title: c.t, artist: c.a, album: MODOS[modo].album, artwork: arte });
   }
 }
 
@@ -338,8 +568,10 @@ function refrescar() {
     siguiente();
   }
   $("durSesion").textContent = fmt(sesion.duracion);
-  if ("mediaSession" in navigator && navigator.mediaSession.setPositionState && audio.duration) {
-    try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(t, audio.duration), playbackRate: 1 }); } catch (e) {}
+  // en la pantalla bloqueada, la barra es la de la cancion que suena (no la de toda la sesion)
+  if ("mediaSession" in navigator && navigator.mediaSession.setPositionState) {
+    const dur = Math.max(1, fin - ini);
+    try { navigator.mediaSession.setPositionState({ duration: dur, position: Math.min(dur, Math.max(0, t - ini)), playbackRate: 1 }); } catch (e) {}
   }
 }
 
@@ -367,13 +599,16 @@ function anterior() {
 }
 function guardarPos() { if (sesion) localStorage.setItem(MODOS[modo].pos, JSON.stringify({ v: sesion.version, t: audio.currentTime })); }
 function pintarModo() {
+  document.body.dataset.modo = modo;
+  $("colorTema").setAttribute("content", MODOS[modo].color);
   document.querySelectorAll(".modos button").forEach((b) => b.classList.toggle("activo", b.dataset.m === modo));
   $("impTitulo").textContent = MODOS[modo].titulo;
   $("impTexto").textContent = MODOS[modo].texto;
   $("impArchivo").textContent = MODOS[modo].archivo;
-  $("extra").classList.toggle("oculto", modo !== "normal");
-  $("aleatorio").textContent = "Aleatorio: " + (aleatorio ? "sí" : "no");
+  $("aleatorio").classList.toggle("oculto", modo !== "normal");
   $("aleatorio").classList.toggle("on", aleatorio);
+  $("aleatorio").setAttribute("aria-pressed", aleatorio ? "true" : "false");
+  $("ahoraTxt").textContent = modo === "fiesta" ? "Sonando en la fiesta" : "Sonando ahora";
   $("mOtro").textContent = "Importar el archivo del modo " + (modo === "fiesta" ? "normal" : "fiesta");
 }
 async function cambiarModo(m) {
@@ -389,6 +624,7 @@ function iconoPlay() {
   const sonando = !audio.paused;
   $("icoPlay").innerHTML = sonando ? '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>' : '<path d="M7 4v16l14-8z"/>';
   $("ahora").classList.toggle("sonando", sonando);
+  document.body.classList.toggle("pausado", !sonando);
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = sonando ? "playing" : "paused";
 }
 
@@ -416,9 +652,17 @@ async function arrancar() {
   try { const g = JSON.parse(localStorage.getItem(MODOS[modo].pos)); if (g && g.v === sesion.version) pos = g.t || 0; } catch (e) {}
   audio.addEventListener("loadedmetadata", () => { if (pos) audio.currentTime = pos; refrescar(); }, { once: true });
   refrescar();
+  iconoPlay();
   const el = document.querySelector(".item.actual");
   if (el) el.scrollIntoView({ block: "center" });
+  window.scrollTo(0, 0);
 }
+
+// espectro de la fiesta: 22 barras con ritmos distintos (multiplos del pulso)
+(function () {
+  const e = $("espectro"), v = [1, 0.5, 2, 1, 0.5, 1, 2, 0.5, 1, 1, 0.5, 2, 1, 0.5, 1, 2, 1, 0.5, 1, 2, 0.5, 1];
+  v.forEach((x, i) => { const b = document.createElement("i"); b.style.setProperty("--v", x); b.style.setProperty("--d", ((i * 0.37) % 1).toFixed(2)); e.appendChild(b); });
+})();
 
 // ---------- eventos ----------
 $("botonImportar").onclick = () => $("archivo").click();
@@ -461,10 +705,11 @@ if ("mediaSession" in navigator) {
   const ms = navigator.mediaSession;
   ms.setActionHandler("play", () => audio.play());
   ms.setActionHandler("pause", () => audio.pause());
+  // anterior / siguiente en la pantalla bloqueada (no se registran los saltos de 10 s)
   ms.setActionHandler("nexttrack", siguiente);
   ms.setActionHandler("previoustrack", anterior);
-  try { ms.setActionHandler("seekto", (d) => ir(d.seekTime, !audio.paused)); } catch (e) {}
-  try { ms.setActionHandler("seekforward", null); ms.setActionHandler("seekbackward", null); } catch (e) {}
+  // la barra de la pantalla bloqueada es la de la cancion: el tiempo que llega es dentro de la cancion
+  try { ms.setActionHandler("seekto", (d) => ir(canciones[actual].dominante + d.seekTime, !audio.paused)); } catch (e) {}
 }
 
 // menu

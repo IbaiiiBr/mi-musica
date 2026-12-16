@@ -1,11 +1,11 @@
 {
-  "name": "Sesión DJ",
-  "short_name": "Sesión DJ",
+  "name": "DjBrrr",
+  "short_name": "DjBrrr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0d0d10",
-  "theme_color": "#0d0d10",
+  "background_color": "#06050b",
+  "theme_color": "#06050b",
   "icons": [
     {"src": "icono-180.png", "sizes": "180x180", "type": "image/png"},
     {"src": "icono-512.png", "sizes": "512x512", "type": "image/png"}
