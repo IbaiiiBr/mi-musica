@@ -44,7 +44,7 @@ def revisar(vid):
 if __name__ == "__main__":
     f = RAIZ / "data/analisis/_rejilla.json"
     R = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    ids = [p.stem for p in (RAIZ / "data/analisis").glob("*.json") if not p.stem.startswith("_")]
+    ids = [p.stem for p in (RAIZ / "data/analisis").glob("*.json") if p.stem != "_rejilla"]
     for vid in ids:
         if vid in R:
             continue

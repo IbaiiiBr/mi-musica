@@ -79,14 +79,29 @@ class Cancion:
         dur = an["duracion"]
         bar_s = 4 * self.per
         self.s = an["estribillo_compas"]
-        # largo del cuerpo: multiplo de 4 compases cercano al objetivo (min 12 compases)
-        nb = max(12, int(round(seg_obj / bar_s / 4)) * 4)
+        # largo del cuerpo: el elegido por elegir_parte.py (acaba en frase) o ~seg_obj
+        nb = an.get("cuerpo_compases") or max(12, int(round(seg_obj / bar_s / 4)) * 4)
+        if entrada.get("parte") == 2 and "estribillo2_compas" in an:  # segunda vez: otra parte
+            self.s, nb = an["estribillo2_compas"], an["cuerpo2_compases"]
         # que quepa en la cancion (dejando 1 s al final)
         while self.bar_t(self.s + nb) > dur - 1 and nb > 12:
             nb -= 4
         while self.bar_t(self.s + nb) > dur - 1 and self.s > 0:
             self.s -= 1
         self.nb = nb
+        fl = RAIZ / f"data/cache/lrcdj_{entrada['videoId']}.json"
+        letra = json.loads(fl.read_text(encoding="utf-8")) if fl.exists() else None
+        self.lineas = [t for t, _ in (letra or {}).get("lineas") or []]
+
+    def voz(self, t0, t1):
+        """Fraccion de [t0, t1] (tiempo de la cancion) en la que se esta cantando (segun la letra)."""
+        if not self.lineas:
+            return 0.6  # sin letra: suponemos que puede haber voz
+        cubierto = 0.0
+        for i, a in enumerate(self.lineas):
+            b = min(self.lineas[i + 1] if i + 1 < len(self.lineas) else a + 5, a + 5)
+            cubierto += max(0.0, min(b, t1) - max(a, t0))
+        return cubierto / max(1e-6, t1 - t0)
 
     def bar_t(self, b):
         return self.fb + b * 4 * self.per + self.desp
@@ -126,9 +141,11 @@ def tipo_transicion(A, B, rnd):
     """Mezcla larga solo si los tempos encajan y las dos rejillas son fiables."""
     r = B.an["bpm"] / A.an["bpm"]
     def fiable(c):  # rejilla sin deriva y confirmada por el modelo de IA
-        return bool(REJILLA.get(c.e["videoId"], {}).get("ok")) and c.an.get("ia_concordancia", 0) >= 0.7
+        v = c.an.get("ia_votos_1") or [0]
+        seguro_1 = c.an.get("fase_fuente") == "ia" and max(v) >= 0.6 * max(1, sum(v))
+        return bool(REJILLA.get(c.e["videoId"], {}).get("ok")) and c.an.get("ia_concordancia", 0) >= 0.7 and seguro_1
     fiables = fiable(A) and fiable(B)
-    if abs(r - 1) <= 0.06 and B.s >= 4 and fiables:
+    if abs(r - 1) <= 0.06 and B.s >= 2 and fiables:
         return "mezcla" if rnd.random() < 0.75 else "seco"
     return "eco"
 
@@ -165,6 +182,18 @@ def desfase_golpes(a, c, per):
     if sc[lmax] >= 0.92 * sc[mejor]:  # si 0 ya casi es lo mejor, no tocar
         return 0.0
     return float(lags[mejor] * fr)
+
+
+def largo_mezcla(B, C):
+    """Compases de mezcla: 8 si no se pisan dos voces; si no, 4 o 2 (transicion rapida)."""
+    for L in (8, 4, 2):
+        if L > C.s or L > B.nb // 2:
+            continue
+        vb = B.voz(B.bar_t(B.s + B.nb - L), B.bar_t(B.s + B.nb))
+        vc = C.voz(C.bar_t(C.s - L), C.bar_t(C.s))
+        if vb * vc <= 0.2 or L == 2:
+            return L
+    return 2
 
 
 def eco(cola, per, n_total):
@@ -215,6 +244,7 @@ def main():
     pendiente = np.zeros((0, 2), np.float32)  # eco que se suma a lo siguiente
     fundido = None  # continuacion estirada de la intro, para fundir con el cuerpo (sin chasquido)
     correcciones = []
+    largos = []
 
     def escribir(x):
         nonlocal escrito, pendiente
@@ -232,7 +262,9 @@ def main():
         A = canc[k - 1] if k > 0 else None
         ini_cuerpo = B.bar_t(B.s)
         fin_cuerpo = B.bar_t(B.s + B.nb)
-        lout = min(L, B.nb // 2)
+        lout = largo_mezcla(B, canc[k + 1]) if t_out == "mezcla" else min(L, B.nb // 2)
+        if t_out == "mezcla":
+            largos.append(lout)
 
         if k == 0:
             # arranque: 4 compases antes del estribillo con subida de volumen de 1 compas
@@ -338,7 +370,7 @@ def main():
                    check=True)
     temporal.unlink()
     print(f"listo: {salida.name} {total / 60:.1f} min, {len(lista)} canciones, "
-          f"transiciones: { {t: tipos.count(t) for t in set(tipos)} }; correcciones de fase (ms): {correcciones}")
+          f"transiciones: { {t: tipos.count(t) for t in set(tipos)} }; correcciones de fase (ms): {correcciones}; compases de mezcla: { {x: largos.count(x) for x in set(largos)} }")
 
 
 if __name__ == "__main__":

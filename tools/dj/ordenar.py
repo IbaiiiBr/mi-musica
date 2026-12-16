@@ -141,7 +141,8 @@ def main(semilla=7):
           f"tempos encajables {tempo_ok}/{n - 1} | separaciones incumplidas {viol}")
     (RAIZ / "data/sesion_orden.json").write_text(json.dumps(
         [{"i": info[k]["i"], "videoId": info[k]["videoId"], "t": info[k]["t"], "a": info[k]["a"],
-          "genero": info[k]["genero"], "anio": info[k]["anio"], "bpm": info[k]["bpm"], "camelot": info[k]["cam"]}
+          "genero": info[k]["genero"], "anio": info[k]["anio"], "bpm": info[k]["bpm"], "camelot": info[k]["cam"],
+          "parte": info[k].get("parte", 1)}
          for k in mejor], ensure_ascii=False, indent=0), encoding="utf-8")
 
 

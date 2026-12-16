@@ -171,11 +171,30 @@ def pulsos_ia(y):
     return np.asarray(b), np.asarray(d)
 
 
+def concordancia(b, per, t0):
+    ang = 2 * np.pi * (((b - t0) / per) % 1)
+    z = np.mean(np.exp(1j * ang))
+    return float(np.abs(z)), float(np.angle(z) / (2 * np.pi))
+
+
 def corregir_con_ia(y, per, t0):
-    """Usa el modelo para (1) golpe/contratiempo y (2) cual de los 4 tiempos es el "1".
-    Devuelve (t0, fase o None, info)."""
+    """Usa el modelo para (0) rehacer el tempo si no coincide con el suyo, (1) golpe/contratiempo
+    y (2) cual de los 4 tiempos es el "1". Devuelve (per, t0, fase o None, info)."""
     b, d = pulsos_ia(y)
     info = {"ia_pulsos": int(len(b)), "ia_compases": int(len(d))}
+    if len(b) > 16:
+        info["ia_bpm"] = round(float(60 / np.median(np.diff(b))), 2)
+        conc, _ = concordancia(b, per, t0)
+        if conc < 0.5:
+            # mi tempo no cuadra con el del modelo: afinar partiendo del suyo
+            hop = 128
+            o = librosa.onset.onset_strength(y=y, sr=SR, hop_length=hop)
+            tt = np.arange(len(o)) * hop / SR
+            per2, t02, _ = _afinar(o, tt, len(y) / SR, float(np.median(np.diff(b))), float(b[0]))
+            conc2, _ = concordancia(b, per2, t02)
+            info["tempo_rehecho_con_ia"] = conc2 > conc
+            if conc2 > conc:
+                per, t0 = per2, t02 - np.floor(t02 / per2) * per2
     if len(b) > 16:
         # desfase circular de sus pulsos respecto a mi rejilla (en fraccion de pulso)
         ang = 2 * np.pi * (((b - t0) / per) % 1)
@@ -185,6 +204,7 @@ def corregir_con_ia(y, per, t0):
         if conc > 0.5 and abs(abs(m) - 0.5) < 0.15:
             t0 = (t0 + per / 2) % per  # mis pulsos estaban en el contratiempo
             info["ia_media_vuelta"] = True
+    info["periodo_final"] = per
     fase = None
     if len(d) > 8:
         votos = np.bincount(np.round(((d - t0) / per) % 4).astype(int) % 4, minlength=4)
@@ -192,7 +212,7 @@ def corregir_con_ia(y, per, t0):
         info["ia_votos_1"] = votos.tolist()
         if votos[orden[0]] >= 0.5 * votos.sum() and votos[orden[0]] >= 1.5 * votos[orden[1]]:
             fase = int(orden[0])
-    return t0, fase, info
+    return per, t0, fase, info
 
 
 def analizar(vid):
@@ -205,7 +225,8 @@ def analizar(vid):
     if rj is None:
         return {"id": vid, "error": "sin pulsos"}
     per, t0, bpm, ajuste_ok = rj
-    t0, fase_ia, info_ia = corregir_con_ia(y, per, t0)
+    per, t0, fase_ia, info_ia = corregir_con_ia(y, per, t0)
+    bpm = 60 / per
     n = int((dur - t0) / per)
     chroma, mfcc, rms, graves = caracteristicas_por_pulso(y, per, t0, n)
 
