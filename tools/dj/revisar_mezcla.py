@@ -3,8 +3,8 @@
   1. Silencios: volumen en ventanas de 50 ms; avisa si alguna baja de -40 dBFS.
   2. Saturacion: picos por encima de -0.3 dBFS.
   3. Chasquidos: saltos bruscos de muestra a muestra en las uniones (comparado con lo normal).
-  4. Cuadre de golpes en las mezclas: en cada mezcla larga, la envolvente de golpes debe
-     encajar en UNA sola rejilla (la de la saliente). Se mide la nitidez del peine.
+  4. Cuadre de golpes en cada union: la IA (Beat This!) detecta los golpes del audio final antes y
+     despues de la union; la rejilla de antes, prolongada, debe caer sobre la de despues.
 
 Uso: python -X utf8 -I tools/dj/revisar_mezcla.py mezclas/prueba
 """
@@ -53,27 +53,44 @@ def main(base):
     print(f"posibles chasquidos (salto >25x su entorno): {len(sosp)}"
           + (f" en {sorted(set(round(i / SR, 1) for i in sosp[:20]))} s" if len(sosp) else ""))
 
-    # 4. cuadre de golpes en las mezclas largas
-    hop = 128
-    o = librosa.onset.onset_strength(y=y, sr=SR, hop_length=hop)
-    tt = np.arange(len(o)) * hop / SR
+    # 4. cuadre de golpes en cada union, medido por la IA en el audio FINAL (independiente del
+    #    analisis): rejilla de golpes antes de la union (solo la saliente) extrapolada hasta despues
+    #    (solo la entrante). Desfase en ms y si el primer tiempo del compas cae donde toca.
+    from beat_this.inference import Audio2Beats
+    modelo = Audio2Beats(checkpoint_path="final0", device="cpu", dbn=False)
     canc = meta["canciones"]
+    res = []
     for k in range(1, len(canc)):
-        c = canc[k]
-        if c["entrada"] != "mezcla":
-            continue
+        c, prev = canc[k], canc[k - 1]
         t0, t1 = c["inicio"], c["dominante"]
-        per = 60 / canc[k - 1]["bpm"]
-        # nitidez del peine en la mezcla frente al trozo anterior (solo saliente)
-        def nit(a, b):
-            g = np.arange(a, b, per)
-            dd = np.linspace(-per / 2, per / 2, 81)
-            s = np.array([np.interp(g + x, tt, o).mean() for x in dd])
-            return s.max() / (np.median(s) + 1e-9), dd[int(np.argmax(s))]
-        n_mez, off_mez = nit(t0 + 0.5, t1 - 0.5)
-        n_ant, off_ant = nit(max(0, t0 - (t1 - t0)), t0 - 0.5)
-        print(f"  mezcla -> {c['t'][:34]:34} {t0:7.1f}-{t1:7.1f}s nitidez {n_mez:4.1f} (antes {n_ant:4.1f}) "
-              f"desfase {abs(off_mez - off_ant) * 1000:5.1f} ms")
+        a0 = max(prev["dominante"], t0 - 12)
+        b1 = min(t1 + 12, canc[k + 1]["inicio"] if k + 1 < len(canc) else dur)
+        if t0 - a0 < 5 or b1 - t1 < 5:
+            continue
+        beats, downs = modelo(y[int(a0 * SR):int(b1 * SR)], SR)
+        beats, downs = np.asarray(beats) + a0, np.asarray(downs) + a0
+        A = beats[(beats > a0 + 0.3) & (beats < t0 - 0.1)]
+        B = beats[(beats > t1 + 0.1) & (beats < b1 - 0.3)]
+        if len(A) < 6 or len(B) < 6:
+            continue
+        kk = np.round((A - A[0]) / np.median(np.diff(A)))
+        pa, ta = np.polyfit(kk, A, 1)
+        des = (B[0] - (ta + np.round((B[0] - ta) / pa) * pa)) * 1000
+        DA = downs[(downs > a0 + 0.3) & (downs < t0 - 0.1)]
+        DB = downs[(downs > t1 + 0.1) & (downs < b1 - 0.3)]
+        comp = int(np.round((DB[0] - DA[-1]) / pa) % 4) if len(DA) and len(DB) else None
+        res.append((c["entrada"], float(des), comp, c["n"], c["t"]))
+    for tipo in ("mezcla", "seco", "eco"):
+        r = [x for x in res if x[0] == tipo]
+        if not r:
+            continue
+        d = np.abs([x[1] for x in r])
+        print(f"cuadre {tipo:6} n={len(r):3}: desfase mediana {np.median(d):5.1f} ms | <30 ms {np.mean(d < 30) * 100:3.0f}% "
+              f"| 30-80 {np.mean((d >= 30) & (d < 80)) * 100:3.0f}% | >80 {np.mean(d >= 80) * 100:3.0f}% "
+              f"| compas cuadra {sum(1 for x in r if x[2] == 0)}/{sum(1 for x in r if x[2] is not None)}")
+    print("uniones con mas desfase:")
+    for x in sorted(res, key=lambda x: -abs(x[1]))[:12]:
+        print(f"  {x[3]:3} {x[4][:34]:34} {x[0]:6} {x[1]:+7.1f} ms  compas {'ok' if x[2] == 0 else x[2]}")
 
 
 if __name__ == "__main__":

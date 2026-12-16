@@ -22,3 +22,4 @@ data/mi_playlist*.json
 data/sesion_orden.json
 data/analisis/
 data/analisis_log.txt
+data/sesion_forzar_eco.json

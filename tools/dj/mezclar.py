@@ -76,6 +76,7 @@ class Cancion:
         self.fb = an["primer_compas"]
         self.audio = None
         self.desp = 0.0  # correccion de fase (s) decidida al mezclar con la anterior
+        self.d_in = self.d_out = 0.0  # correccion local (IA) en la entrada y en la salida
         dur = an["duracion"]
         bar_s = 4 * self.per
         self.s = an["estribillo_compas"]
@@ -83,12 +84,21 @@ class Cancion:
         nb = an.get("cuerpo_compases") or max(12, int(round(seg_obj / bar_s / 4)) * 4)
         if entrada.get("parte") == 2 and "estribillo2_compas" in an:  # segunda vez: otra parte
             self.s, nb = an["estribillo2_compas"], an["cuerpo2_compases"]
-        # que quepa en la cancion (dejando 1 s al final)
-        while self.bar_t(self.s + nb) > dur - 1 and nb > 12:
-            nb -= 4
-        while self.bar_t(self.s + nb) > dur - 1 and self.s > 0:
-            self.s -= 1
+        # que quepa en la cancion (dejando 1 s al final); aqui aun sin correccion local
         self.nb = nb
+        while self.bar_t(self.s + self.nb) > dur - 1 and self.nb > 12:
+            self.nb -= 4
+        while self.bar_t(self.s + self.nb) > dur - 1 and self.s > 0:
+            self.s -= 1
+        nb = self.nb
+        # la rejilla es una recta para toda la cancion; en el tramo exacto de entrada y de salida
+        # se cuadra con los golpes que oye la IA (tempo no del todo constante, compas desplazado)
+        fg = RAIZ / f"data/cache/golpes_ia_{entrada['videoId']}.json"
+        self.ia = json.loads(fg.read_text(encoding="utf-8")) if fg.exists() else None
+        self.nota_local = []
+        if self.ia:
+            self.d_in = self.ajuste_local(self.fb + self.s * bar_s, "entrada")
+            self.d_out = self.ajuste_local(self.fb + (self.s + nb) * bar_s, "salida")
         fl = RAIZ / f"data/cache/lrcdj_{entrada['videoId']}.json"
         letra = json.loads(fl.read_text(encoding="utf-8")) if fl.exists() else None
         self.lineas = [t for t, _ in (letra or {}).get("lineas") or []]
@@ -103,8 +113,37 @@ class Cancion:
             cubierto += max(0.0, min(b, t1) - max(a, t0))
         return cubierto / max(1e-6, t1 - t0)
 
+    def ajuste_local(self, t, donde):
+        """Desplazamiento (s) que cuadra la rejilla con los golpes de la IA alrededor de t."""
+        per, bar = self.per, 4 * self.per
+        b = np.array(self.ia["b"])
+        b = b[(b > t - 20) & (b < t + 10)]
+        if len(b) < 10:
+            return 0.0
+        z = np.exp(2j * np.pi * (b - self.fb) / per)
+        R = float(np.abs(z.mean()))
+        if R < 0.6:  # la IA tampoco ve un pulso claro aqui: no tocar
+            self.nota_local.append(f"{donde}: sin pulso claro (R {R:.2f})")
+            return 0.0
+        off = float(np.angle(z.mean()) / (2 * np.pi) * per)  # entre -per/2 y +per/2
+        # compas: los primeros tiempos de la IA cerca de t, a que pulso de nuestro compas caen
+        d = np.array(self.ia["d"])
+        d = d[(d > t - 20) & (d < t + 10)]
+        golpe = 0
+        if len(d) >= 4:
+            k = np.round(((d - self.fb - off) % bar) / per).astype(int) % 4
+            cuenta = np.bincount(k, minlength=4)
+            if cuenta.argmax() != 0 and cuenta.max() >= 0.75 * len(d):
+                golpe = int(cuenta.argmax())
+                golpe = golpe - 4 if golpe == 3 else golpe  # 3 -> un pulso antes
+        total = off + golpe * per
+        if abs(off) > 0.012 or golpe:
+            self.nota_local.append(f"{donde}: {off * 1000:+.0f} ms" + (f", {golpe:+d} pulso(s)" if golpe else ""))
+        return total if (abs(off) > 0.012 or golpe) else 0.0
+
     def bar_t(self, b):
-        return self.fb + b * 4 * self.per + self.desp
+        local = self.d_in if b < self.s + self.nb / 2 else self.d_out
+        return self.fb + b * 4 * self.per + self.desp + local
 
     def cargar(self):
         if self.audio is None:
@@ -170,12 +209,12 @@ def golpes(x):
 
 
 def desfase_golpes(a, c, per):
-    """Retraso (s) de los golpes de c respecto a los de a, dentro de +-medio pulso."""
+    """Retraso (s) de los golpes de c respecto a los de a, dentro de +-1/8 de pulso."""
     ea, ec = golpes(a), golpes(c)
     n = min(len(ea), len(ec))
     ea, ec = ea[:n] - ea[:n].mean(), ec[:n] - ec[:n].mean()
     fr = 256 / SR
-    lmax = int(per / 2 / fr)
+    lmax = int(per / 8 / fr)  # solo ajuste fino: un salto de medio pulso seria un error
     lags = np.arange(-lmax, lmax + 1)
     sc = np.array([np.dot(ea[max(0, -L):n - max(0, L)], ec[max(0, L):n - max(0, -L)]) for L in lags])
     mejor = int(np.argmax(sc))
@@ -230,6 +269,10 @@ def main():
         orden = orden[:args.n]
     canc = [Cancion(e, args.seg) for e in orden]
     tipos = [tipo_transicion(canc[k], canc[k + 1], rnd) for k in range(len(canc) - 1)]
+    # uniones que la revision (revisar_mezcla.py) encontro descuadradas: entran con eco
+    fa = RAIZ / "data/sesion_forzar_eco.json"
+    forzar = set(json.loads(fa.read_text(encoding="utf-8"))) if fa.exists() else set()
+    tipos = ["eco" if canc[k + 1].e["videoId"] in forzar else t for k, t in enumerate(tipos)]
 
     (RAIZ / "mezclas").mkdir(exist_ok=True)
     salida = RAIZ / "mezclas" / f"{args.nombre}.m4a"
@@ -284,6 +327,9 @@ def main():
         # cuerpo de B (sin la cola si la siguiente transicion es mezcla)
         corte_fin = B.bar_t(B.s + B.nb - lout) if t_out == "mezcla" else fin_cuerpo
         cuerpo = B.trozo(ini_cuerpo, corte_fin)
+        m3 = int(0.003 * SR)  # 3 ms: quita el chasquido de un corte en seco sin que se oiga fundido
+        if t_in in ("eco", "seco"):
+            cuerpo[:m3] *= rampa(m3, 0, 1)[:, None]
         if fundido is not None:
             m = min(len(cuerpo), len(fundido))
             r = rampa(m, 0, 1)[:, None]
@@ -297,6 +343,7 @@ def main():
             cola = B.trozo(fin_cuerpo - B.per, fin_cuerpo)
             if t_out == "seco":
                 cola = cola[:len(cola) // 2]
+            cuerpo[-m3:] *= rampa(m3, 1, 0)[:, None]
             escribir(cuerpo)
             n_eco = int(round((8 if t_out == "eco" else 3) * B.per * SR))
             pendiente = eco(cola, B.per, n_eco) * (1.0 if t_out == "eco" else 0.7)
@@ -346,7 +393,9 @@ def main():
         if k > 0:
             A.soltar()
         print(f"{k + 1:3}/{len(canc)} {B.e['t'][:38]:38} bpm {B.an['bpm']:6.1f} "
-              f"compases {B.s}+{B.nb} ({fin_cuerpo - ini_cuerpo:4.0f}s) salida={t_out}", flush=True)
+              f"compases {B.s}+{B.nb} ({fin_cuerpo - ini_cuerpo:4.0f}s) salida={t_out}"
+              + (f"  [IA {'; '.join(B.nota_local)}]" if B.nota_local else "")
+              + (f"  [ajuste fino {correcciones[-1]} ms]" if t_out == "mezcla" and correcciones else ""), flush=True)
     enc.stdin.close()
     enc.wait()
 
@@ -363,14 +412,29 @@ def main():
               "duracion": round(total, 3), "canciones": lista}
     (RAIZ / "mezclas" / f"{args.nombre}.json").write_text(json.dumps(sesion, ensure_ascii=False, indent=1),
                                                          encoding="utf-8")
-    # la lista va DENTRO del audio (metadato): la app solo necesita este archivo
-    marca = "DJSESION:" + base64.b64encode(json.dumps(sesion, ensure_ascii=False).encode()).decode() + ":FIN"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(temporal), "-c", "copy", "-metadata", f"comment={marca}",
-                    "-metadata", f"title=Sesion DJ {sesion['version']}", "-movflags", "+faststart", str(salida)],
-                   check=True)
+    incrustar_lista(temporal, salida, sesion)
     temporal.unlink()
     print(f"listo: {salida.name} {total / 60:.1f} min, {len(lista)} canciones, "
           f"transiciones: { {t: tipos.count(t) for t in set(tipos)} }; correcciones de fase (ms): {correcciones}; compases de mezcla: { {x: largos.count(x) for x in set(largos)} }")
+
+
+def incrustar_lista(temporal, salida, sesion):
+    """La lista va DENTRO del audio (metadato comment): la app solo necesita este archivo.
+    Se pasa por un archivo de metadatos porque en la linea de comandos de Windows no cabe."""
+    import base64
+    marca = "DJSESION:" + base64.b64encode(json.dumps(sesion, ensure_ascii=False, separators=(",", ":"))
+                                           .encode()).decode() + ":FIN"
+
+    def esc(v):
+        for ch in "\\=;#\n":
+            v = v.replace(ch, "\\" + ch)
+        return v
+    meta = Path(str(salida) + ".meta.txt")
+    meta.write_text(f";FFMETADATA1\ncomment={esc(marca)}\ntitle={esc('Sesion DJ ' + sesion['version'])}\n",
+                    encoding="utf-8")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(temporal), "-i", str(meta), "-map", "0",
+                    "-map_metadata", "1", "-c", "copy", "-movflags", "+faststart", str(salida)], check=True)
+    meta.unlink()
 
 
 if __name__ == "__main__":
