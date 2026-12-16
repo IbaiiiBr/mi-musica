@@ -176,16 +176,22 @@ class Cancion:
 REJILLA = json.loads((RAIZ / "data/analisis/_rejilla.json").read_text(encoding="utf-8"))
 
 
+def pulso_claro(c, lado):
+    """La IA oye un pulso claro en la entrada o en la salida de la cancion."""
+    fiable = bool(REJILLA.get(c.e["videoId"], {}).get("ok")) and c.an.get("ia_concordancia", 0) >= 0.7
+    return fiable and c.ia is not None and not any(x.startswith(lado) and "sin pulso" in x for x in c.nota_local)
+
+
+def largo_mezcla(B, C):
+    """Compases de mezcla larga: 16 si caben (C tiene intro y B le queda >= 8 compases solo)."""
+    return next((L for L in (16, 12, 8, 4) if L <= C.s and L <= B.nb - 8), 0)
+
+
 def tipo_transicion(A, B, rnd):
-    """Mezcla larga solo si los tempos encajan y las dos rejillas son fiables."""
+    """Mezcla larga si los tempos se parecen (+-8 %) y la IA oye un pulso claro en las dos."""
     r = B.an["bpm"] / A.an["bpm"]
-    def fiable(c):  # rejilla sin deriva y confirmada por el modelo de IA
-        v = c.an.get("ia_votos_1") or [0]
-        seguro_1 = c.an.get("fase_fuente") == "ia" and max(v) >= 0.6 * max(1, sum(v))
-        return bool(REJILLA.get(c.e["videoId"], {}).get("ok")) and c.an.get("ia_concordancia", 0) >= 0.7 and seguro_1
-    fiables = fiable(A) and fiable(B)
-    if abs(r - 1) <= 0.06 and B.s >= 2 and fiables:
-        return "mezcla" if rnd.random() < 0.75 else "seco"
+    if abs(r - 1) <= 0.08 and pulso_claro(A, "salida") and pulso_claro(B, "entrada") and largo_mezcla(A, B) >= 4:
+        return "mezcla"
     return "eco"
 
 
@@ -223,16 +229,100 @@ def desfase_golpes(a, c, per):
     return float(lags[mejor] * fr)
 
 
-def largo_mezcla(B, C):
-    """Compases de mezcla: 8 si no se pisan dos voces; si no, 4 o 2 (transicion rapida)."""
-    for L in (8, 4, 2):
-        if L > C.s or L > B.nb // 2:
-            continue
-        vb = B.voz(B.bar_t(B.s + B.nb - L), B.bar_t(B.s + B.nb))
-        vc = C.voz(C.bar_t(C.s - L), C.bar_t(C.s))
-        if vb * vc <= 0.2 or L == 2:
-            return L
-    return 2
+_DEMUCS = None
+LP2500 = sig.butter(4, 2500, "lowpass", fs=SR, output="sos")
+
+
+def separar(x):
+    """(voz, musica) con la IA htdemucs (separa la voz del resto). x: (n, 2) a 44.1 kHz."""
+    global _DEMUCS
+    import torch
+    from demucs.apply import apply_model
+    from demucs.pretrained import get_model
+    if _DEMUCS is None:
+        _DEMUCS = get_model("htdemucs")
+        _DEMUCS.eval()
+    with torch.no_grad():
+        out = apply_model(_DEMUCS, torch.from_numpy(x.T.copy())[None], device="cpu", split=True,
+                          overlap=0.25, progress=False)[0].numpy()
+    voz = out[_DEMUCS.sources.index("vocals")].T.astype(np.float32)
+    return voz, (x - voz).astype(np.float32)
+
+
+def bandas(x):
+    lo = sig.sosfiltfilt(LO_SOS, x, axis=0)
+    hi = x - sig.sosfiltfilt(LP2500, x, axis=0)
+    return lo.astype(np.float32), (x - lo - hi).astype(np.float32), hi.astype(np.float32)
+
+
+def sube(x, a, b):
+    return np.sin(np.pi / 2 * np.clip((x - a) / max(1e-9, b - a), 0, 1)).astype(np.float32)
+
+
+def baja(x, a, b):
+    return np.cos(np.pi / 2 * np.clip((x - a) / max(1e-9, b - a), 0, 1)).astype(np.float32)
+
+
+def mezcla_larga(cola, intro, L):
+    """B (cola) sale y C (intro, ya a tempo de B) entra, en L compases:
+    de C solo entra la musica (agudos, luego medios, graves a mitad en 1 pulso); B sigue cantando
+    sobre la base nueva mientras su musica se apaga; la voz de C entra en su estribillo."""
+    n = len(cola)
+    vb, mb = separar(cola)
+    vc, mc = separar(intro)
+    x = np.arange(n) / n
+    p = 1 / (4 * L)
+    blo, bmid, bhi = bandas(mb)
+    clo, cmid, chi = bandas(mc)
+    sal = (blo * baja(x, 0.5, 0.5 + p)[:, None] + bmid * baja(x, 0.5, 1 - p)[:, None]
+           + bhi * baja(x, 0.625, 1 - p)[:, None] + vb * baja(x, 1 - p, 1)[:, None])
+    ent = (clo * sube(x, 0.5, 0.5 + p)[:, None] + cmid * sube(x, 0.25, 0.5)[:, None]
+           + chi * sube(x, 0, 0.25)[:, None] + vc * sube(x, 1 - p, 1)[:, None])
+    return sal + ent
+
+
+def tiene_paron(x, seg=0.3, umbral=None):
+    """Hay un tramo de >= seg casi en silencio (20 dB bajo lo normal del trozo, o bajo umbral dBFS)?"""
+    m = x.mean(1)
+    w = int(0.05 * SR)
+    n = len(m) // w
+    if n < 4:
+        return False
+    db = 20 * np.log10(np.sqrt((m[:n * w].reshape(n, w) ** 2).mean(1)) + 1e-9)
+    q = db < (umbral if umbral is not None else np.percentile(db, 70) - 20)
+    run = best = 0
+    for v in q:
+        run = run + 1 if v else 0
+        best = max(best, run)
+    return best * 0.05 >= seg
+
+
+def entrada_filtrada(B, pre):
+    """Tras un corte con eco, B entra con una subida de 4 compases: solo su musica, abriendose como
+    un filtro (agudos, medios, graves al final) y subiendo de volumen; la voz llega con el estribillo.
+    La subida es la base (sin voz) de los 4 primeros compases del estribillo."""
+    ini = B.bar_t(B.s)
+    # la intro real a veces casi no tiene musica (solo voz) y quedaria un hueco: se usa siempre la
+    # base del estribillo, que siempre tiene ritmo (como hace un DJ con un bucle)
+    bucle = True
+    if bucle:
+        vc, mc = separar(B.trozo(ini, B.bar_t(B.s + 4)))
+        vc = vc * 0
+    n = len(mc)
+    x = np.arange(n) / n
+    lo, mid, hi = bandas(mc)
+    p = 1 / 16
+    # desde el principio suenan agudos y algo de medios (que no quede flojo); los graves, al final
+    out = (hi * sube(x, 0, 0.12)[:, None] + mid * (0.4 + 0.6 * sube(x, 0, 0.6))[:, None]
+           + lo * sube(x, 1 - 2 * p, 1 - p)[:, None] + vc * sube(x, 1 - p / 2, 1)[:, None])
+    out = out * (0.7 + 0.3 * x)[:, None]
+    m = int(0.005 * SR)
+    out[:m] *= rampa(m, 0, 1)[:, None]
+    if bucle:
+        out[-m:] *= rampa(m, 1, 0)[:, None]
+    if tiene_paron(out, 0.3, OBJ_DB - 23):  # base con huecos (cancion casi a capela): sin subida
+        return np.zeros((0, 2), np.float32), None
+    return out, bucle
 
 
 def eco(cola, per, n_total):
@@ -298,14 +388,13 @@ def main():
         enc.stdin.write(np.clip(x, -4, 4).astype(np.float32).tobytes())
         escrito += len(x)
 
-    L = 8  # compases de mezcla
     for k, B in enumerate(canc):
         t_in = tipos[k - 1] if k > 0 else None
         t_out = tipos[k] if k < len(tipos) else None
         A = canc[k - 1] if k > 0 else None
         ini_cuerpo = B.bar_t(B.s)
         fin_cuerpo = B.bar_t(B.s + B.nb)
-        lout = largo_mezcla(B, canc[k + 1]) if t_out == "mezcla" else min(L, B.nb // 2)
+        lout = largo_mezcla(B, canc[k + 1]) if t_out == "mezcla" else 0
         if t_out == "mezcla":
             largos.append(lout)
 
@@ -318,71 +407,56 @@ def main():
                 m = min(len(intro), int(4 * B.per * SR))
                 intro[:m] *= rampa(m, 0, 1)[:, None]
                 escribir(intro)
-        if k > 0 and t_in == "mezcla":
-            pass  # la mezcla ya se escribio al final de A
-        if k > 0 and t_in in ("eco", "seco"):
+        if k > 0 and t_in == "eco":
+            # tras el eco de la anterior: la intro de B entra filtrada (solo musica) hasta su estribillo
             capitulos.append({"inicio": escrito / SR})
+            intro, bucle = entrada_filtrada(B, min(4, B.s))
+            B.nota_local.append("sin subida (base con huecos)" if bucle is None else "subida con la base del estribillo")
+            if len(intro):
+                escribir(intro)
         capitulos[-1].update({"dominante": escrito / SR})
 
         # cuerpo de B (sin la cola si la siguiente transicion es mezcla)
         corte_fin = B.bar_t(B.s + B.nb - lout) if t_out == "mezcla" else fin_cuerpo
         cuerpo = B.trozo(ini_cuerpo, corte_fin)
-        m3 = int(0.003 * SR)  # 3 ms: quita el chasquido de un corte en seco sin que se oiga fundido
-        if t_in in ("eco", "seco"):
+        m3 = int(0.003 * SR)  # 3 ms: quita el chasquido de un corte sin que se oiga fundido
+        if t_in == "eco":
             cuerpo[:m3] *= rampa(m3, 0, 1)[:, None]
         if fundido is not None:
             m = min(len(cuerpo), len(fundido))
             r = rampa(m, 0, 1)[:, None]
             cuerpo[:m] = cuerpo[:m] * r + fundido[:m] * (1 - r)
             fundido = None
-        if t_out in ("eco", "seco"):
-            # ultimo compas: tension (en eco); la cola de 1 pulso se repite en eco sobre la siguiente
+        if t_out == "eco":
+            # ultimo compas con tension; la cola de 1 pulso se repite en eco sobre la intro siguiente
             nb1 = int(round(4 * B.per * SR))
-            if t_out == "eco":
-                cuerpo[-nb1:] = tension(cuerpo[-nb1:])
+            cuerpo[-nb1:] = tension(cuerpo[-nb1:])
             cola = B.trozo(fin_cuerpo - B.per, fin_cuerpo)
-            if t_out == "seco":
-                cola = cola[:len(cola) // 2]
             cuerpo[-m3:] *= rampa(m3, 1, 0)[:, None]
             escribir(cuerpo)
-            n_eco = int(round((8 if t_out == "eco" else 3) * B.per * SR))
-            pendiente = eco(cola, B.per, n_eco) * (1.0 if t_out == "eco" else 0.7)
+            pendiente = eco(cola, B.per, int(round(8 * B.per * SR)))
         elif t_out == "mezcla":
             escribir(cuerpo)
             C = canc[k + 1]
             cola_b = B.trozo(B.bar_t(B.s + B.nb - lout), fin_cuerpo)
             n = len(cola_b)
-            # intro de C: lout compases antes de su estribillo, con 1 pulso de margen a cada lado
-            lin = min(lout, C.s)
             pad = C.per
             tempo = C.per / B.per
-            n_in = min(n, int(round(lin * 4 * B.per * SR)))
             for intento in range(2):
-                crudo = C.trozo(C.bar_t(C.s - lin) - pad, C.bar_t(C.s) + pad)
+                crudo = C.trozo(C.bar_t(C.s - lout) - pad, C.bar_t(C.s) + pad)
                 est = estirar(crudo, tempo)
                 pad_out = int(round(pad * SR / tempo))
-                intro_c = ajustar_largo(est[pad_out:], n_in)
+                intro_c = ajustar_largo(est[pad_out:], n)
                 if intento == 0:
                     # cuadrar golpes como un DJ: la entrante se adelanta/retrasa hasta coincidir
-                    l = desfase_golpes(cola_b[n - n_in:], intro_c, B.per)
+                    l = desfase_golpes(cola_b, intro_c, B.per)
                     correcciones.append(round(l * 1000))
                     if l == 0.0:
                         break
                     C.desp += l * tempo
-            fundido = est[pad_out + n_in:pad_out + n_in + int(0.025 * SR)].copy()
-            if n_in < n:  # C tiene menos intro: entra mas tarde
-                intro_c = np.vstack([np.zeros((n - n_in, 2), np.float32), intro_c])
-            x = np.arange(n) / n
-            beat = 1 / (lout * 4)
-            a_lo = np.clip((0.5 + beat - x) / beat, 0, 1).astype(np.float32)  # graves de B fuera en 1 pulso
-            c_lo = 1 - a_lo
-            a_hi = np.where(x < 0.5, 1, np.cos(np.pi / 2 * np.clip((x - 0.5) / 0.5, 0, 1))).astype(np.float32)
-            c_hi = np.where(x < 0.5, np.sin(np.pi / 2 * np.clip(x / 0.5, 0, 1)), 1).astype(np.float32)
-            bl, cl = graves(cola_b), graves(intro_c)
-            mezcla = (cola_b - bl) * a_hi[:, None] + bl * a_lo[:, None] \
-                + (intro_c - cl) * c_hi[:, None] + cl * c_lo[:, None]
+            fundido = est[pad_out + n:pad_out + n + int(0.025 * SR)].copy()
             capitulos.append({"inicio": escrito / SR})
-            escribir(mezcla)
+            escribir(mezcla_larga(cola_b, intro_c, lout))
         else:
             # ultima cancion: termina en eco largo
             escribir(cuerpo)

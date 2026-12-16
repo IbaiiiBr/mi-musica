@@ -90,6 +90,13 @@
   #menu .hoja { width:100%; background:var(--panel); border-radius:18px 18px 0 0; padding:18px 18px calc(18px + env(safe-area-inset-bottom)); }
   #menu .hoja button { display:block; width:100%; text-align:left; padding:14px 6px; border-bottom:1px solid var(--linea); font-size:16px; }
   #menu .hoja p { color:var(--suave); font-size:13px; margin:12px 6px 0; }
+  .modos { display:flex; gap:4px; background:var(--panel); border:1px solid var(--linea); border-radius:999px; padding:3px; }
+  .modos button { padding:6px 14px; border-radius:999px; font-size:14px; color:var(--suave); }
+  .modos button.activo { background:linear-gradient(135deg,var(--acento),var(--acento2)); color:#fff; font-weight:600; }
+  .modos.import { margin:4px 0 14px; width:max-content; }
+  .extra { display:flex; justify-content:center; margin-top:6px; }
+  .extra button { font-size:13px; color:var(--suave); padding:6px 12px; border-radius:999px; border:1px solid var(--linea); }
+  .extra button.on { color:#fff; border-color:var(--acento); background:#ff3d7f22; }
   .toast { position:fixed; left:50%; bottom:calc(24px + env(safe-area-inset-bottom)); transform:translateX(-50%);
     background:#2b2b35; color:#fff; padding:10px 16px; border-radius:999px; font-size:14px; z-index:9; max-width:90vw; }
 </style>
@@ -97,14 +104,15 @@
 <body>
 
 <section id="importar" class="oculto">
-  <h1>Sesión DJ</h1>
-  <p>Tu sesión de mezclas, sin anuncios, sin internet y con la pantalla bloqueada.</p>
-  <button class="grande" id="botonImportar">Importar la sesión</button>
+  <div class="modos import" id="modosImport"><button data-m="normal">Normal</button><button data-m="fiesta">Fiesta</button></div>
+  <h1 id="impTitulo">Sesión DJ</h1>
+  <p id="impTexto">Tu música sin anuncios, sin internet y con la pantalla bloqueada.</p>
+  <button class="grande" id="botonImportar">Importar</button>
   <input type="file" id="archivo" class="oculto">
   <div id="progresoImport"></div>
   <ol>
-    <li>Pulsa <b>Importar la sesión</b>.</li>
-    <li>Toca <b>Explorar</b> → <b>iCloud Drive</b> o <b>Drive</b> y elige el archivo <b>sesion.m4a</b>.</li>
+    <li>Pulsa <b>Importar</b>.</li>
+    <li>Toca <b>Explorar</b> y elige el archivo (<b id="impArchivo">fiesta.m4a</b>) donde lo hayas guardado: <b>En mi iPhone</b>, <b>iCloud Drive</b> o <b>Drive</b>.</li>
     <li>Espera a que diga <b>“Listo”</b>. Se guarda dentro de la app: no hace falta repetirlo.</li>
   </ol>
   <div class="aviso">Ábrela siempre desde el <b>icono de la pantalla de inicio</b> (Safari → Compartir →
@@ -113,7 +121,7 @@
 
 <section id="app" class="oculto">
   <div class="arriba">
-    <div class="marca"><span>Sesión DJ</span></div>
+    <div class="modos" id="modosApp"><button data-m="normal">Normal</button><button data-m="fiesta">Fiesta</button></div>
     <button id="botonMenu" aria-label="Opciones">Opciones</button>
   </div>
   <div class="ahora" id="ahora">
@@ -132,6 +140,7 @@
       <button id="play" class="play" aria-label="Reproducir"><svg viewBox="0 0 24 24" id="icoPlay"><path d="M7 4v16l14-8z"/></svg></button>
       <button id="siguienteB" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     </div>
+    <div class="extra" id="extra"><button id="aleatorio">Aleatorio: no</button></div>
     <div class="siguiente" id="siguienteTxt"></div>
   </div>
   <div class="total"><span id="posSesion"></span><span id="durSesion"></span></div>
@@ -141,8 +150,9 @@
 
 <div id="menu" class="oculto">
   <div class="hoja">
-    <button id="mVolverInicio">Empezar la sesión desde el principio</button>
-    <button id="mReemplazar">Cambiar la sesión (importar otro archivo)</button>
+    <button id="mVolverInicio">Empezar desde el principio</button>
+    <button id="mReemplazar">Cambiar el archivo de este modo</button>
+    <button id="mOtro">Importar el archivo del otro modo</button>
     <button id="mCerrar">Cerrar</button>
     <p id="mInfo"></p>
   </div>
@@ -159,8 +169,16 @@ if (PRUEBA) audio.muted = true;  // pruebas en silencio
 
 const GENEROS = { clasico: "Reggaeton clásico", reggaeton: "Reggaeton", trap: "Trap", dembow: "Dembow",
   urbano_es: "Urbano español", calle: "Calle", fiesta: "Fiesta" };
-const CLAVE_POS = "sesion-dj-posicion";
+// dos modos, cada uno con su archivo y su posicion (la fiesta usa las claves de siempre)
+const MODOS = {
+  fiesta: { audio: "audio", datos: "sesion", pos: "sesion-dj-posicion", archivo: "fiesta.m4a",
+    titulo: "Modo fiesta", texto: "La sesión de mezclas, como un DJ. Sin anuncios, sin internet y con la pantalla bloqueada." },
+  normal: { audio: "audio-normal", datos: "sesion-normal", pos: "sesion-dj-posicion-normal", archivo: "normal.m4a",
+    titulo: "Modo normal", texto: "Tus canciones enteras, como en Spotify. Sin anuncios, sin internet y con la pantalla bloqueada." },
+};
+let modo = localStorage.getItem("sesion-dj-modo") === "normal" ? "normal" : "fiesta";
 let sesion = null, canciones = [], actual = -1, urlAudio = null, arrastrando = false;
+let aleatorio = localStorage.getItem("sesion-dj-aleatorio") === "1", historial = [], saltando = false;
 
 // ---------- almacenamiento (IndexedDB guarda el audio dentro de la app) ----------
 function abrirDB() {
@@ -192,7 +210,18 @@ async function dbGet(clave) {
 
 // ---------- leer la lista de canciones que va dentro del audio ----------
 async function leerLista(archivo) {
-  const trozo = new Uint8Array(await archivo.slice(0, 4 * 1024 * 1024).arrayBuffer());
+  // la lista va en el indice del archivo (caja "moov", al principio); con muchas horas ocupa varios MB
+  let inicio = 0, fin = Math.min(archivo.size, 4 * 1024 * 1024), pos = 0;
+  for (let i = 0; i < 12 && pos + 8 <= archivo.size; i++) {
+    const h = new DataView(await archivo.slice(pos, pos + 16).arrayBuffer());
+    let tam = h.getUint32(0);
+    const tipo = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+    if (tam === 1 && h.byteLength >= 16) tam = Number(h.getBigUint64(8));
+    if (tipo === "moov") { inicio = pos; fin = Math.min(archivo.size, pos + tam, pos + 64 * 1024 * 1024); break; }
+    if (tam < 8) break;
+    pos += tam;
+  }
+  const trozo = new Uint8Array(await archivo.slice(inicio, fin).arrayBuffer());
   let texto = "";
   for (let i = 0; i < trozo.length; i += 65536) texto += String.fromCharCode.apply(null, trozo.subarray(i, i + 65536));
   const i = texto.indexOf("DJSESION:"), j = texto.indexOf(":FIN", i);
@@ -207,18 +236,22 @@ async function leerLista(archivo) {
 async function importar(archivo) {
   const p = $("progresoImport");
   try {
-    p.textContent = "Leyendo la sesión…";
+    $("importar").classList.remove("oculto"); $("app").classList.add("oculto");
+    p.textContent = "Leyendo el archivo…";
     const datos = await leerLista(archivo);
-    p.textContent = `Guardando ${datos.canciones.length} canciones en la app (${(archivo.size / 1048576).toFixed(0)} MB)…`;
+    const m = datos.modo === "normal" ? "normal" : "fiesta";  // el archivo dice de que modo es
+    p.textContent = `Guardando ${datos.canciones.length} canciones (${MODOS[m].titulo.toLowerCase()}, ${(archivo.size / 1048576).toFixed(0)} MB)…`;
+    audio.pause();
     if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
-    // slice() crea una referencia al archivo sin cargarlo en memoria (250 MB no caben de golpe)
+    // slice() crea una referencia al archivo sin cargarlo en memoria (cientos de MB no caben de golpe)
     const blob = archivo.slice(0, archivo.size, "audio/mp4");
-    await dbPut("audio", blob);
-    await dbPut("sesion", datos);
-    const comprobado = await dbGet("audio");
+    await dbPut(MODOS[m].audio, blob);
+    await dbPut(MODOS[m].datos, datos);
+    const comprobado = await dbGet(MODOS[m].audio);
     if (!comprobado || comprobado.size !== archivo.size) throw new Error("No se pudo guardar entero (¿falta espacio?).");
-    localStorage.removeItem(CLAVE_POS);
+    localStorage.removeItem(MODOS[m].pos);
     p.textContent = "Listo ✓";
+    modo = m; localStorage.setItem("sesion-dj-modo", m);
     await arrancar();
   } catch (e) {
     p.textContent = "No se pudo importar: " + (e && e.message ? e.message : e);
@@ -239,7 +272,11 @@ function indiceEn(t) {  // cancion que manda en el segundo t
   }
   return r;
 }
-function finDe(k) { return k + 1 < canciones.length ? canciones[k + 1].dominante : sesion.duracion; }
+function finDe(k) {
+  const c = canciones[k];
+  if (c.duracion) return c.dominante + c.duracion;  // modo normal: la cancion entera (sin la pausa)
+  return k + 1 < canciones.length ? canciones[k + 1].dominante : sesion.duracion;
+}
 
 function pintarLista() {
   const filtro = $("buscar").value.trim().toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -265,16 +302,17 @@ function marcarActual(k) {
   $("titulo").textContent = c.t;
   $("artistas").textContent = c.a;
   $("chips").innerHTML = "";
-  [GENEROS[c.genero] || c.genero, c.anio, c.bpm ? Math.round(c.bpm) + " BPM" : null, `${k + 1} / ${canciones.length}`]
+  [GENEROS[c.genero] || c.genero, c.anio, c.bpm && modo === "fiesta" ? Math.round(c.bpm) + " BPM" : null, `${k + 1} / ${canciones.length}`]
     .filter(Boolean).forEach((x) => { const s = document.createElement("span"); s.className = "chip"; s.textContent = x; $("chips").appendChild(s); });
   const sig = canciones[k + 1];
-  $("siguienteTxt").textContent = sig ? `Después: ${sig.t} · ${sig.a.split(",")[0]}` : "Última de la sesión";
+  $("siguienteTxt").textContent = modo === "normal" && aleatorio ? "Orden aleatorio"
+    : sig ? `Después: ${sig.t} · ${sig.a.split(",")[0]}` : "Última de la lista";
   document.querySelectorAll(".item.actual").forEach((e) => e.classList.remove("actual"));
   const el = document.querySelector(`.item[data-k="${k}"]`);
   if (el) el.classList.add("actual");
   if ("mediaSession" in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: c.t, artist: c.a, album: "Sesión DJ",
+      title: c.t, artist: c.a, album: modo === "fiesta" ? "Sesión DJ" : "Mi música",
       artwork: [{ src: "icono-512.png", sizes: "512x512", type: "image/png" }],
     });
   }
@@ -293,7 +331,12 @@ function refrescar() {
     $("tAct").textContent = fmt(t - ini);
     $("tTot").textContent = fmt(fin - ini);
   }
-  $("posSesion").textContent = "Sesión " + fmt(t);
+  $("posSesion").textContent = (modo === "fiesta" ? "Sesión " : "Total ") + fmt(t);
+  // aleatorio (modo normal): al acabar la cancion, salta a otra al azar
+  if (modo === "normal" && aleatorio && !arrastrando && !saltando && !audio.paused && t >= fin - 0.15) {
+    saltando = true; setTimeout(() => { saltando = false; }, 1500);
+    siguiente();
+  }
   $("durSesion").textContent = fmt(sesion.duracion);
   if ("mediaSession" in navigator && navigator.mediaSession.setPositionState && audio.duration) {
     try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(t, audio.duration), playbackRate: 1 }); } catch (e) {}
@@ -306,13 +349,41 @@ function ir(t, reproducir) {
   if (reproducir) audio.play().catch(() => {});
   guardarPos();
 }
-function siguiente() { if (actual + 1 < canciones.length) ir(canciones[actual + 1].dominante, !audio.paused); }
+function alAzar() {
+  let k;
+  do { k = Math.floor(Math.random() * canciones.length); } while (canciones.length > 1 && (k === actual || historial.slice(-30).includes(k)) && Math.random() < 0.97);
+  return k;
+}
+function siguiente() {
+  const sonando = !audio.paused || saltando;
+  if (modo === "normal" && aleatorio) { historial.push(actual); ir(canciones[alAzar()].dominante, sonando); return; }
+  if (actual + 1 < canciones.length) ir(canciones[actual + 1].dominante, sonando);
+}
 function anterior() {
   const t = audio.currentTime;
-  if (t - canciones[actual].dominante > 4 || actual === 0) ir(canciones[actual].dominante, !audio.paused);
-  else ir(canciones[actual - 1].dominante, !audio.paused);
+  if (t - canciones[actual].dominante > 4 || actual === 0) { ir(canciones[actual].dominante, !audio.paused); return; }
+  if (modo === "normal" && aleatorio && historial.length) { ir(canciones[historial.pop()].dominante, !audio.paused); return; }
+  ir(canciones[actual - 1].dominante, !audio.paused);
 }
-function guardarPos() { if (sesion) localStorage.setItem(CLAVE_POS, JSON.stringify({ v: sesion.version, t: audio.currentTime })); }
+function guardarPos() { if (sesion) localStorage.setItem(MODOS[modo].pos, JSON.stringify({ v: sesion.version, t: audio.currentTime })); }
+function pintarModo() {
+  document.querySelectorAll(".modos button").forEach((b) => b.classList.toggle("activo", b.dataset.m === modo));
+  $("impTitulo").textContent = MODOS[modo].titulo;
+  $("impTexto").textContent = MODOS[modo].texto;
+  $("impArchivo").textContent = MODOS[modo].archivo;
+  $("extra").classList.toggle("oculto", modo !== "normal");
+  $("aleatorio").textContent = "Aleatorio: " + (aleatorio ? "sí" : "no");
+  $("aleatorio").classList.toggle("on", aleatorio);
+  $("mOtro").textContent = "Importar el archivo del modo " + (modo === "fiesta" ? "normal" : "fiesta");
+}
+async function cambiarModo(m) {
+  if (m === modo) return;
+  guardarPos();
+  audio.pause();
+  modo = m; localStorage.setItem("sesion-dj-modo", m);
+  $("progresoImport").textContent = "";
+  await arrancar();
+}
 
 function iconoPlay() {
   const sonando = !audio.paused;
@@ -322,8 +393,13 @@ function iconoPlay() {
 }
 
 async function arrancar() {
-  const [blob, datos] = await Promise.all([dbGet("audio"), dbGet("sesion")]);
-  if (!blob || !datos) { $("importar").classList.remove("oculto"); $("app").classList.add("oculto"); return; }
+  pintarModo();
+  const [blob, datos] = await Promise.all([dbGet(MODOS[modo].audio), dbGet(MODOS[modo].datos)]);
+  if (!blob || !datos) {
+    sesion = null; canciones = [];
+    if (urlAudio) { audio.removeAttribute("src"); audio.load(); URL.revokeObjectURL(urlAudio); urlAudio = null; }
+    $("importar").classList.remove("oculto"); $("app").classList.add("oculto"); return;
+  }
   sesion = datos;
   canciones = datos.canciones.map((c) => ({ ...c,
     _busca: (c.t + " " + c.a).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "") }));
@@ -336,7 +412,8 @@ async function arrancar() {
   actual = -1;
   pintarLista();
   let pos = 0;
-  try { const g = JSON.parse(localStorage.getItem(CLAVE_POS)); if (g && g.v === sesion.version) pos = g.t || 0; } catch (e) {}
+  historial = [];
+  try { const g = JSON.parse(localStorage.getItem(MODOS[modo].pos)); if (g && g.v === sesion.version) pos = g.t || 0; } catch (e) {}
   audio.addEventListener("loadedmetadata", () => { if (pos) audio.currentTime = pos; refrescar(); }, { once: true });
   refrescar();
   const el = document.querySelector(".item.actual");
@@ -354,7 +431,12 @@ $("buscar").oninput = pintarLista;
 audio.addEventListener("timeupdate", refrescar);
 audio.addEventListener("play", iconoPlay);
 audio.addEventListener("pause", () => { iconoPlay(); guardarPos(); });
-audio.addEventListener("ended", () => { ir(0, true); });  // al acabar, vuelve a empezar
+audio.addEventListener("ended", () => { if (modo === "normal" && aleatorio) siguiente(); else ir(0, true); });  // al acabar, vuelve a empezar
+document.querySelectorAll(".modos button").forEach((b) => { b.onclick = () => cambiarModo(b.dataset.m); });
+$("aleatorio").onclick = () => {
+  aleatorio = !aleatorio; localStorage.setItem("sesion-dj-aleatorio", aleatorio ? "1" : "0");
+  historial = []; actual = -1; pintarModo(); refrescar();
+};
 setInterval(() => { if (!audio.paused) guardarPos(); }, 5000);
 document.addEventListener("visibilitychange", guardarPos);
 
@@ -391,12 +473,13 @@ $("mCerrar").onclick = () => $("menu").classList.add("oculto");
 $("menu").onclick = (e) => { if (e.target.id === "menu") $("menu").classList.add("oculto"); };
 $("mVolverInicio").onclick = () => { $("menu").classList.add("oculto"); ir(0, true); };
 $("mReemplazar").onclick = () => { $("menu").classList.add("oculto"); $("archivo").click(); };
+$("mOtro").onclick = () => { $("menu").classList.add("oculto"); $("archivo").click(); };
 
 // la propia pagina funciona sin internet
 if ("serviceWorker" in navigator && !PRUEBA) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 arrancar().catch((e) => { $("importar").classList.remove("oculto"); $("progresoImport").textContent = "Error: " + e.message; });
-window._sesionDJ = { importar, leerLista, ir, estado: () => ({ actual, t: audio.currentTime, sesion }) };  // para pruebas
+window._sesionDJ = { importar, leerLista, ir, cambiarModo, estado: () => ({ modo, actual, t: audio.currentTime, sesion, aleatorio }) };  // para pruebas
 </script>
 </body>
 </html>

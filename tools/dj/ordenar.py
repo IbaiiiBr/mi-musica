@@ -86,8 +86,8 @@ def main(semilla=7):
             c += 4.0
         elif len(set(A["arts"]) & set(B["arts"])) >= 1:
             c += 1.2
-        r = ratio_tempo(A["bpm"], B["bpm"])
-        c += 0 if r <= 0.04 else 0.6 if r <= 0.07 else 1.3
+        r = abs(B["bpm"] / A["bpm"] - 1)  # mezcla larga: tempos parecidos de verdad (sin doble/mitad)
+        c += 0 if r <= 0.04 else 0.5 if r <= 0.08 else 4.0
         c += 0.15 * camelot_dist(A["cam"], B["cam"])
         return c
 
@@ -116,7 +116,7 @@ def main(semilla=7):
     actual = coste(orden)
     mejor, mejor_c = orden[:], actual
     T = 5.0
-    pasos = 60000
+    pasos = 200000
     for p in range(pasos):
         i, j = sorted(rnd.sample(range(n), 2))
         nuevo = orden[:]
@@ -136,7 +136,7 @@ def main(semilla=7):
     viol = [(info[a]["t"], info[b]["t"], abs(pos[a] - pos[b]), d) for a, b, d in separar if abs(pos[a] - pos[b]) < d]
     mismos_gen = sum(info[mejor[k]]["genero"] == info[mejor[k + 1]]["genero"] for k in range(n - 1))
     mismo_art = sum(info[mejor[k]]["arts"][0] == info[mejor[k + 1]]["arts"][0] for k in range(n - 1))
-    tempo_ok = sum(ratio_tempo(info[mejor[k]]["bpm"], info[mejor[k + 1]]["bpm"]) <= 0.06 for k in range(n - 1))
+    tempo_ok = sum(abs(info[mejor[k + 1]]["bpm"] / info[mejor[k]]["bpm"] - 1) <= 0.08 for k in range(n - 1))
     print(f"coste {mejor_c:.1f} | mismo genero seguido {mismos_gen} | mismo artista seguido {mismo_art} | "
           f"tempos encajables {tempo_ok}/{n - 1} | separaciones incumplidas {viol}")
     (RAIZ / "data/sesion_orden.json").write_text(json.dumps(
