@@ -24,3 +24,8 @@ data/analisis/
 data/analisis_log.txt
 data/sesion_forzar_eco.json
 data/portadas/
+data/sesion_orden_anterior.json
+data/golpes_ia.log
+# Investigacion local (sesiones de Alvama Ice) y bocetos de diseno: solo en el PC
+data/investigacion_alvama/
+player-web/sesion/propuestas/
