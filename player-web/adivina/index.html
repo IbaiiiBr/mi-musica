@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADIVINA EL TEMA</title>
+  <meta name="description" content="Escucha 1 segundo y adivina el temazo.">
+  <meta name="theme-color" content="#05010c">
+  <link rel="icon" href="img/icono.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Monoton&family=Unbounded:wght@500;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body data-pantalla="inicio">
+  <!-- Iconos (dibujo propio, trazo sencillo) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9" cy="9" r="1.8" fill="currentColor"/><path d="m4.5 18 5-5.5 4 4 2.5-2.5 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-type" viewBox="0 0 24 24"><path d="M5 7V5h14v2M12 5v14M9 19h6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v4.5A1.5 1.5 0 0 1 16.5 20h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4.5M5 5h11l-2 4 2 4H5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10.5v3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 19c0-3.3 2.7-6 6-6s6 2.7 6 6M15 13.6c3 .2 6 2 6 5.4"/></g></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="13" r="2.6" fill="currentColor"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 4h7v6c0 3-1.5 5-3.5 6C4.5 15 3 13 3 10z"/><path d="M14 4h7v6c0 3-1.5 5-3.5 6-2-1-3.5-3-3.5-6z"/><path d="M8 20h8"/></g></symbol>
+    <symbol id="i-crown" viewBox="0 0 56 40"><path d="M4 36 8 8l12 14L28 2l8 20L48 8l4 28z" fill="currentColor"/></symbol>
+  </svg>
+
+  <!-- Fondo común: suelo synthwave y halo que respira con la música -->
+  <div class="fondo" aria-hidden="true">
+    <div class="ambiente" id="ambiente"></div>
+    <div class="suelo"></div>
+  </div>
+
+  <!-- ============================ INICIO ============================ -->
+  <section id="inicio" class="pantalla inicio">
+    <div class="inicio__escena" aria-hidden="true">
+      <span class="estrella" style="left:9%;top:12%"></span>
+      <span class="estrella" style="left:27%;top:5%;animation-delay:-1s"></span>
+      <span class="estrella" style="left:77%;top:9%;animation-delay:-2s"></span>
+      <span class="estrella" style="left:90%;top:25%;animation-delay:-.5s"></span>
+      <span class="estrella" style="left:17%;top:36%;animation-delay:-1.6s"></span>
+      <span class="estrella" style="left:62%;top:4%;animation-delay:-2.4s"></span>
+      <div class="sol"><div class="sol__rayas"></div></div>
+      <div class="montes"></div>
+      <div class="horizonte"></div>
+      <div class="inicio__suelo"></div>
+    </div>
+    <div class="inicio__arriba">
+      <span class="eq-mini" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <h1 class="logo-neon">
+      <span class="logo-neon__a">ADIVINA</span>
+      <span class="logo-neon__b">EL TEMA</span>
+    </h1>
+    <div class="inicio__abajo">
+      <p class="inicio__lema">Un segundo. Un temazo. ¿Lo sacáis?</p>
+      <button id="btnJugar" class="btn btn--neon btn--xl" disabled>
+        <svg class="ico"><use href="#i-play"/></svg><span id="btnJugarTexto">Cargando biblioteca…</span>
+      </button>
+      <p id="portadaInfo" class="inicio__info"></p>
+    </div>
+  </section>
+
+  <!-- ============================ MODOS ============================ -->
+  <section id="modos" class="pantalla pantalla--menu" hidden>
+    <header class="topbar">
+      <button class="btn btn--borde btn--sm" data-ir="inicio"><svg class="ico"><use href="#i-back"/></svg>Inicio</button>
+      <span class="logo-mini">ADIVINA EL TEMA</span>
+      <span class="topbar__hueco"></span>
+    </header>
+    <h2 class="titular">¿Cómo jugamos hoy?</h2>
+    <div class="modos">
+      <button class="modo modo--cian" data-modo="clasico">
+        <span class="modo__ico"><svg class="ico"><use href="#i-users"/></svg></span>
+        <span class="modo__nombre">Clásico</span>
+        <span class="modo__texto">Todos frente a la pantalla. Debatís, cantáis y decidís juntos. Sin puntos, solo fiesta.</span>
+        <span class="modo__chips"><span class="chip">Sin puntos</span><span class="chip">Con pistas</span><span class="chip">Todos juntos</span></span>
+      </button>
+      <button class="modo modo--fucsia" data-modo="sala" disabled aria-describedby="salaPronto">
+        <span class="modo__badge" id="salaPronto">PRÓXIMAMENTE</span>
+        <span class="modo__ico"><svg class="ico"><use href="#i-phone"/></svg><i class="modo__senal"></i></span>
+        <span class="modo__nombre">Sala con móviles</span>
+        <span class="modo__texto">Cada uno con su móvil y un botón. El más rápido responde: acierto suma, fallo resta.</span>
+        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">50 temas</span><span class="chip">Desde el móvil</span></span>
+      </button>
+      <button class="modo modo--sol" data-modo="equipos">
+        <span class="modo__ico"><svg class="ico"><use href="#i-trophy"/></svg></span>
+        <span class="modo__nombre">Por equipos</span>
+        <span class="modo__texto">Equipo 1 contra equipo 2 por turnos. Si uno falla, el otro puede robar el tema.</span>
+        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">10 + 10 temas</span><span class="chip">Robo</span></span>
+      </button>
+      <button class="modo modo--lila" data-modo="cantante">
+        <span class="modo__ico"><svg class="ico"><use href="#i-mic"/></svg></span>
+        <span class="modo__nombre">Por cantante</span>
+        <span class="modo__texto">Elige un artista y solo sonarán temas donde aparece. En modo fiesta o competición.</span>
+        <span class="modo__chips"><span class="chip" id="chipArtistas">Artistas</span><span class="chip">Clásico o competición</span></span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ============================ POR CANTANTE ============================ -->
+  <section id="cantante" class="pantalla pantalla--menu" hidden>
+    <header class="topbar">
+      <button class="btn btn--borde btn--sm" data-ir="modos"><svg class="ico"><use href="#i-back"/></svg>Modos</button>
+      <span class="logo-mini">ADIVINA EL TEMA</span>
+      <span class="topbar__hueco"></span>
+    </header>
+    <div class="cantante">
+      <div class="cantante__lista">
+        <h2 class="titular titular--izq">Por cantante</h2>
+        <p class="subtitulo">Solo aparecen artistas con 10 temas o más en la biblioteca, contando colaboraciones.</p>
+        <div class="campo campo--lila">
+          <svg class="ico"><use href="#i-search"/></svg>
+          <label for="buscaArtista" class="oculto">Buscar artista</label>
+          <input id="buscaArtista" type="text" autocomplete="off" spellcheck="false" placeholder="Escribe un artista…">
+          <span id="cuentaArtistas" class="campo__nota"></span>
+        </div>
+        <div id="artistas" class="artistas" role="radiogroup" aria-label="Artistas"></div>
+      </div>
+      <aside class="panel panel--lila cantante__panel">
+        <div class="vinilo-fila">
+          <div class="vinilo" aria-hidden="true"><div class="vinilo__disco"></div><div id="viniloSigla" class="vinilo__centro"></div></div>
+          <div>
+            <p id="artistaNombre" class="vinilo-fila__nombre"></p>
+            <p id="artistaTotal" class="vinilo-fila__total"></p>
+          </div>
+        </div>
+        <p class="etiqueta">¿CÓMO LO JUGÁIS?</p>
+        <div class="opciones" role="radiogroup" aria-label="Cómo jugar">
+          <button class="opcion" data-forma="clasico" role="radio">
+            <span class="opcion__radio"></span>
+            <span><b>Clásico por cantante</b><span>Todos juntos, sin puntos</span></span>
+          </button>
+          <button class="opcion" data-forma="competicion" role="radio">
+            <span class="opcion__radio"></span>
+            <span><b>Competición por cantante</b><span>Con puntos y clasificación</span></span>
+          </button>
+          <div id="subCompeticion" class="subopciones" hidden>
+            <button class="subopcion" data-sub="solitario" disabled>
+              <b>Solitario</b><span>Con móviles · próximamente</span>
+            </button>
+            <button class="subopcion activa" data-sub="equipos">
+              <b>Por equipos</b><span>Equipo 1 contra 2</span>
+            </button>
+          </div>
+        </div>
+        <button id="btnCantanteJugar" class="btn btn--neon btn--lg btn--bloque cantante__jugar">Jugar</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================ PREPARAR EQUIPOS ============================ -->
+  <section id="equipos" class="pantalla pantalla--menu" hidden>
+    <header class="topbar">
+      <button id="btnEquiposVolver" class="btn btn--borde btn--sm"><svg class="ico"><use href="#i-back"/></svg>Modos</button>
+      <span class="logo-mini">ADIVINA EL TEMA</span>
+      <span class="topbar__hueco"></span>
+    </header>
+    <h2 class="titular" id="equiposTitulo">Por equipos</h2>
+    <p class="subtitulo subtitulo--centro" id="equiposSubtitulo"></p>
+    <div class="equipos-setup">
+      <div class="equipo-card equipo-card--1">
+        <p class="equipo-card__nombre">EQUIPO 1</p>
+        <label for="jugadores1">¿Quién juega? <span>(opcional)</span></label>
+        <input id="jugadores1" type="text" maxlength="40" autocomplete="off" placeholder="Ej.: Ibai, Leo">
+        <p class="equipo-card__nota">Empieza siempre</p>
+      </div>
+      <span class="vs">VS</span>
+      <div class="equipo-card equipo-card--2">
+        <p class="equipo-card__nombre">EQUIPO 2</p>
+        <label for="jugadores2">¿Quién juega? <span>(opcional)</span></label>
+        <input id="jugadores2" type="text" maxlength="40" autocomplete="off" placeholder="Ej.: Alex, Marta">
+        <p class="equipo-card__nota">Juega después</p>
+      </div>
+    </div>
+    <ul class="reglas">
+      <li><b>Por turnos:</b> equipo 1, equipo 2, equipo 1… <span id="reglaTemas">10 temas cada uno</span>.</li>
+      <li><b>Puntos:</b> 3 si la sacáis con 1 segundo; cada ampliación de +2 s resta 1 (mínimo 1).</li>
+      <li><b>Robo:</b> si un equipo falla o pasa, el otro tiene un intento que vale 1 punto. Fallar no resta.</li>
+    </ul>
+    <div class="centro">
+      <button id="btnEquiposEmpezar" class="btn btn--neon btn--xl"><svg class="ico"><use href="#i-play"/></svg>Empezar</button>
+    </div>
+  </section>
+
+  <!-- ============================ PARTIDA ============================ -->
+  <div id="app" class="app" hidden>
+    <header class="cabecera">
+      <span class="logo-mini logo-mini--juego">ADIVINA EL TEMA</span>
+      <div class="cabecera__der">
+        <div class="ronda" aria-live="polite">
+          <span id="rondaEtq" class="ronda__etq">RONDA</span>
+          <span id="rondaNum" class="ronda__num">1</span>
+          <span id="rondaTotal" class="ronda__total" hidden></span>
+        </div>
+        <span id="infoVuelta" class="chip chip--modo"></span>
+        <button id="btnSonido" class="btn-icono" title="Sonidos del juego" aria-label="Activar o desactivar sonidos del juego">
+          <svg class="ico"><use href="#i-sound"/></svg>
+        </button>
+        <button id="btnTerminar" class="btn btn--borde btn--sm" title="Terminar la partida">
+          <svg class="ico"><use href="#i-flag"/></svg>Terminar
+        </button>
+      </div>
+    </header>
+
+    <!-- Marcador de equipos (solo Por equipos) -->
+    <section id="marcador" class="marcador" hidden aria-live="polite">
+      <div class="marcador__equipo marcador__equipo--1" id="marcador1">
+        <div class="marcador__info">
+          <p class="marcador__nombre">EQUIPO 1</p>
+          <p class="marcador__jugadores" id="jug1"></p>
+          <div class="marcador__puntos" id="puntos1"></div>
+        </div>
+        <span class="marcador__total" id="total1">0</span>
+      </div>
+      <span class="vs vs--marcador">VS</span>
+      <div class="marcador__equipo marcador__equipo--2" id="marcador2">
+        <span class="marcador__total" id="total2">0</span>
+        <div class="marcador__info">
+          <p class="marcador__nombre">EQUIPO 2</p>
+          <p class="marcador__jugadores" id="jug2"></p>
+          <div class="marcador__puntos" id="puntos2"></div>
+        </div>
+      </div>
+    </section>
+
+    <main class="tablero">
+      <!-- Zona central de reproducción -->
+      <section class="escenario" id="escenario">
+        <div class="escenario__juego" id="vistaJuego">
+          <div class="reproductor">
+            <i class="onda" aria-hidden="true"></i><i class="onda" aria-hidden="true"></i><i class="onda" aria-hidden="true"></i>
+            <i class="aro" aria-hidden="true"></i>
+            <canvas id="visual" class="visual" width="560" height="560" aria-hidden="true"></canvas>
+            <button id="btnPlay" class="btn-play" aria-label="Reproducir fragmento">
+              <svg class="ico ico--play"><use href="#i-play"/></svg>
+              <svg class="ico ico--stop"><use href="#i-stop"/></svg>
+            </button>
+          </div>
+
+          <div class="duracion">
+            <div class="duracion__cabecera">
+              <span id="estadoTexto" class="duracion__estado">Pulsa para escuchar</span>
+              <span class="duracion__tiempo"><b id="tiempoActual">0,0</b> <span>/ <span id="tiempoTotal">1,0</span> s</span></span>
+            </div>
+            <div id="barra" class="barra" aria-hidden="true"></div>
+          </div>
+
+          <div class="controles">
+            <button id="btnRepetir" class="btn btn--borde btn--lg">
+              <svg class="ico"><use href="#i-replay"/></svg>Repetir
+            </button>
+            <button id="btnMas" class="btn btn--cian-borde btn--lg">
+              <svg class="ico"><use href="#i-plus"/></svg><span id="btnMasTexto">2 segundos</span>
+            </button>
+          </div>
+          <p class="atajos"><kbd>Espacio</kbd> reproducir · <kbd>+</kbd> añadir 2 s · <kbd>Enter</kbd> enviar</p>
+        </div>
+
+        <!-- Resultado (acierto / revelado) -->
+        <div class="escenario__resultado" id="vistaResultado" hidden>
+          <div class="rayos" aria-hidden="true"></div>
+          <div class="resultado__cabecera">
+            <p id="resultadoSello" class="sello"></p>
+            <p id="resultadoDetalle" class="resultado__detalle" hidden></p>
+          </div>
+          <div class="resultado">
+            <div class="resultado__portada">
+              <img id="resPortada" alt="" hidden>
+              <div id="resPortadaVacia" class="portada-vacia"><svg class="ico"><use href="#i-wave"/></svg></div>
+            </div>
+            <div class="resultado__datos">
+              <h2 id="resTitulo" class="resultado__titulo"></h2>
+              <p id="resArtista" class="resultado__artista"></p>
+              <p id="resMeta" class="resultado__meta"></p>
+              <div class="resultado__acciones">
+                <a id="lnkSpotify" class="btn btn--borde btn--sm" target="_blank" rel="noopener">
+                  <svg class="ico"><use href="#i-ext"/></svg>Abrir en Spotify
+                </a>
+                <a id="lnkYoutube" class="btn btn--borde btn--sm" target="_blank" rel="noopener">
+                  <svg class="ico"><use href="#i-ext"/></svg>Buscar en YouTube
+                </a>
+                <button id="btnPreview" class="btn btn--borde btn--sm">
+                  <svg class="ico"><use href="#i-play"/></svg>Escuchar preview
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="completa">
+            <div id="ytZona" class="yt" hidden></div>
+            <div id="completaAviso" class="completa__aviso" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Columna derecha -->
+      <aside class="lateral">
+        <!-- Turno (solo Por equipos) -->
+        <section id="turno" class="panel turno" hidden>
+          <p id="turnoBanner" class="turno__banner" hidden></p>
+          <p id="turnoEtq" class="etiqueta"></p>
+          <p id="turnoTitulo" class="turno__titulo"></p>
+          <span id="turnoValor" class="turno__valor"></span>
+        </section>
+
+        <section id="pistasPanel" class="panel panel--fucsia">
+          <p class="etiqueta etiqueta--fucsia">PISTAS <span>sin penalización</span></p>
+          <div id="pistas" class="pistas"></div>
+        </section>
+
+        <section class="panel panel--cian respuesta">
+          <p class="etiqueta etiqueta--cian">¿QUÉ CANCIÓN ES?</p>
+          <div class="buscador" id="buscador">
+            <svg class="ico buscador__ico"><use href="#i-search"/></svg>
+            <label for="campoBusqueda" class="oculto">Título o artista</label>
+            <input id="campoBusqueda" type="text" autocomplete="off" spellcheck="false"
+                   placeholder="Escribe el título o el artista…" aria-autocomplete="list" aria-controls="sugerencias">
+            <button id="btnLimpiar" class="buscador__limpiar" aria-label="Borrar" hidden><svg class="ico"><use href="#i-x"/></svg></button>
+            <ul id="sugerencias" class="sugerencias" role="listbox" hidden></ul>
+          </div>
+          <div id="seleccion" class="seleccion" hidden></div>
+          <div class="respuesta__botones">
+            <button id="btnEnviar" class="btn btn--cian btn--lg" disabled>
+              <svg class="ico"><use href="#i-check"/></svg><span id="btnEnviarTexto">Enviar</span>
+            </button>
+            <button id="btnRevelar" class="btn btn--borde btn--lg">
+              <svg class="ico"><use href="#i-eye"/></svg><span id="btnRevelarTexto">Revelar</span>
+            </button>
+          </div>
+          <p id="feedback" class="feedback" aria-live="polite"></p>
+        </section>
+
+        <button id="btnSiguiente" class="btn btn--claro btn--xl btn--bloque">
+          <span id="btnSiguienteTexto">Siguiente canción</span><svg class="ico"><use href="#i-next"/></svg>
+        </button>
+      </aside>
+    </main>
+
+    <div id="cargando" class="cargando" hidden>
+      <div class="cargando__ondas"><i></i><i></i><i></i><i></i><i></i></div>
+      <p id="cargandoTexto">Preparando el siguiente tema…</p>
+      <button id="btnReintentar" class="btn btn--neon btn--lg" hidden>
+        <svg class="ico"><use href="#i-replay"/></svg>Reintentar
+      </button>
+    </div>
+  </div>
+
+  <!-- ============================ FIN ============================ -->
+  <section id="fin" class="pantalla fin" hidden>
+    <div class="focos" aria-hidden="true"><i></i><i></i></div>
+    <header class="topbar">
+      <span class="logo-mini">ADIVINA EL TEMA</span>
+      <span id="finChip" class="chip chip--cian"></span>
+    </header>
+    <div class="fin__cuerpo">
+      <div class="fin__principal">
+        <p id="finTitulo" class="fin__titulo"></p>
+        <p id="finTexto" class="fin__texto"></p>
+        <div id="podio" class="podio" hidden></div>
+      </div>
+      <aside class="fin__lateral">
+        <div id="finClasificacion" class="panel panel--sol" hidden></div>
+        <div id="finAcciones" class="panel panel--revancha"></div>
+      </aside>
+    </div>
+  </section>
+
+  <div id="aviso" class="aviso" role="status" hidden></div>
+  <div id="confeti" class="confeti" aria-hidden="true"></div>
+
+  <script type="module" src="js/principal.js"></script>
+</body>
+</html>
