@@ -80,8 +80,19 @@ export function comparar(cantado, letra, titulo = '') {
 }
 
 /** Umbrales calibrados con las letras de la biblioteca y errores de reconocimiento simulados. */
-export const UMBRAL = { puntos: 2.6, coinciden: 4, nuevas: 1.5 };
+export const UMBRAL = { puntos: 2.2, coinciden: 4, nuevas: 1.5 };
+/** Escuchas como mucho por intento: si hay duda, se pide cantar un poco más antes de decidir. */
+export const MAX_ESCUCHAS = 3;
 
 export function esAcierto(r) {
   return r.puntos >= UMBRAL.puntos && r.coinciden >= UMBRAL.coinciden && r.nuevas >= UMBRAL.nuevas;
+}
+
+/**
+ * Decide un intento con todo lo escuchado hasta ahora (un resultado de comparar() por escucha, el mejor de cada una).
+ * Devuelve 'acierto', 'duda' (cantad un poco más, no gasta el intento) o 'no'.
+ */
+export function decidir(resultados) {
+  if (resultados.some(esAcierto)) return 'acierto';
+  return resultados.length < MAX_ESCUCHAS ? 'duda' : 'no';
 }

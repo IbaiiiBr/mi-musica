@@ -20,7 +20,7 @@
 <body>
 <main>
   <h1>Prueba de voz</h1>
-  <p>Canta unos 10 segundos de cada canción, cualquier parte. Después dime si el juego ha acertado. En alguna, canta otra canción a propósito.</p>
+  <p>Canta unos 10 segundos de cada canción, cualquier parte. Después dime si el juego ha acertado. Si duda, te pedirá otro trozo. En alguna, canta otra canción a propósito.</p>
   <section class="panel panel--cian">
     <p id="num"></p>
     <div id="titulo">Cargando…</div>
@@ -43,17 +43,18 @@
   import { cargarBiblioteca } from './js/biblioteca/biblioteca.js';
   import { obtenerLetras } from './js/voz/letras.js';
   import { escuchar, hayEscucha } from './js/voz/escucha.js';
-  import { comparar, esAcierto } from './js/voz/comparador.js';
+  import { comparar, esAcierto, decidir } from './js/voz/comparador.js';
   const $ = (id) => document.getElementById(id);
   const FAMOSAS = ['Gasolina', 'Despacito (Remix)', 'Danza Kuduro', 'Tusa', 'Dákiti', 'Ella Quiere Beber (Remix)', 'Con Calma', 'Safaera', 'Quevedo: Bzrp Music Sessions, Vol. 52', 'Mi Gente', 'Yonaguni', 'Me Porto Bonito', 'Taki Taki', 'Callaíta', 'China', 'Rompe'];
   const SEGUNDOS = 12;
-  let lista = [], i = -1, letras = [], sesion = null, ultimo = null;
+  let lista = [], i = -1, letras = [], sesion = null, ultimo = null, escuchas = [];
   const pruebas = [];
   const instalada = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
 
   async function siguiente() {
     i = (i + 1) % lista.length;
     const c = lista[i];
+    escuchas = [];
     $('num').textContent = `Prueba ${pruebas.length + 1} de 10`;
     $('titulo').textContent = `${c.titulo} · ${c.artistasTexto}`;
     $('oido').textContent = ''; $('veredicto').textContent = ''; $('opinion').hidden = true;
@@ -66,6 +67,8 @@
 
   $('btnCantar').addEventListener('click', async () => {
     if (sesion) { sesion.parar(); return; }
+    if (ultimo) escuchas = []; // se repite la canción desde cero
+    ultimo = null;
     $('oido').textContent = 'Te escucho…'; $('veredicto').textContent = ''; $('opinion').hidden = true; $('btnSaltar').disabled = true;
     const t0 = Date.now();
     const pinta = () => { $('txtCantar').textContent = `Parar · ${Math.max(0, SEGUNDOS - Math.round((Date.now() - t0) / 1000))} s`; };
@@ -76,14 +79,22 @@
       const c = lista[i];
       const rs = textos.flatMap((t) => letras.map((l) => comparar(t, l, c.titulo)));
       const r = rs.sort((a, b) => esAcierto(b) - esAcierto(a) || b.puntos - a.puntos)[0];
-      const ok = !!r && esAcierto(r);
+      escuchas.push({ r: r || comparar('', ''), t: textos[0] || '' });
+      const que = decidir(escuchas.map((x) => x.r));
+      const ok = que === 'acierto';
       $('oido').textContent = textos[0] ? `He entendido: «${textos[0]}»` : 'No he entendido nada.';
+      if (que === 'duda') {
+        $('veredicto').textContent = 'No lo tengo claro: canta otro trozo';
+        $('veredicto').className = '';
+        return;
+      }
       $('veredicto').textContent = ok ? 'El juego dice: ACIERTO' : 'El juego dice: NO';
       $('veredicto').className = ok ? 'si' : 'no';
-      ultimo = { c: c.titulo, ok, p: r ? r.puntos.toFixed(1) : '0', n: r ? r.coinciden : 0, t: textos[0] || '' };
+      const m = escuchas.map((x) => x.r).sort((a, b) => b.puntos - a.puntos)[0];
+      ultimo = { c: c.titulo, ok, e: escuchas.length, p: m.puntos.toFixed(1), n: m.coinciden, t: escuchas.map((x) => x.t).join(' / ') };
       $('opinion').hidden = false;
     } catch (e) { $('oido').textContent = `${e.message}.`; }
-    clearInterval(tic); sesion = null; $('txtCantar').textContent = 'Cantar otra vez'; $('btnSaltar').disabled = false;
+    finally { clearInterval(tic); sesion = null; $('txtCantar').textContent = ultimo ? 'Repetir' : 'Cantar otro trozo'; $('btnSaltar').disabled = false; }
   });
   $('opinion').addEventListener('click', (e) => {
     const b = e.target.closest('[data-canto]');
@@ -99,7 +110,7 @@
     const nav = /CriOS|Chrome/.test(navigator.userAgent) ? 'Chrome' : /Safari/.test(navigator.userAgent) ? 'Safari' : 'otro navegador';
     const disp = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /Android/.test(navigator.userAgent) ? 'Android' : 'ordenador';
     return `${pruebas.filter((p) => p.correcto).length} de ${pruebas.length} correctas (${disp}, ${nav}${instalada ? ', desde la pantalla de inicio' : ''})\n`
-      + pruebas.map((p) => `${p.correcto ? 'BIEN' : 'MAL'} · ${p.c} · ${p.bien ? 'cantó esta' : 'cantó otra'} → ${p.ok ? 'acierto' : 'no'} (${p.n} palabras, ${p.p}) · «${p.t}»`).join('\n');
+      + pruebas.map((p) => `${p.correcto ? 'BIEN' : 'MAL'} · ${p.c} · ${p.bien ? 'cantó esta' : 'cantó otra'} → ${p.ok ? 'acierto' : 'no'} (${p.e} ${p.e === 1 ? 'escucha' : 'escuchas'}, ${p.n} palabras, ${p.p}) · «${p.t}»`).join('\n');
   }
   $('btnCopiar').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(texto()); $('btnCopiar').textContent = 'Copiado'; }

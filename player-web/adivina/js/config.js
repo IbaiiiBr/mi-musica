@@ -8,7 +8,7 @@ export const CONFIG = {
   maxExtras: 4,
   // Por equipos: segundos para responder cada tema y para el intento de robo.
   segundosTurno: 120,
-  segundosRobo: 30,
+  segundosRobo: 60,
   // Fundido mínimo (s) al principio y final de cada fragmento para evitar chasquidos.
   // Está DENTRO del fragmento: dura exactamente fragmentSeconds.
   clickFade: 0.010,
