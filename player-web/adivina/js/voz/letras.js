@@ -21,7 +21,7 @@ export async function obtenerLetras(cancion) {
   const vale = (h) => h.plainLyrics && normalizar(h.trackName).includes(t)
     && artistas.some((a) => normalizar(`${h.artistName} ${h.trackName}`).includes(a));
   let lista = [];
-  for (const p of [{ track_name: titulo, artist_name: cancion.artistas[0] }, { q: `${titulo} ${cancion.artistas[0]}` }]) {
+  for (const p of [{ track_name: titulo, artist_name: cancion.artistas[0] }, { q: `${titulo} ${cancion.artistas[0]}` }, { q: `${titulo} ${cancion.artistas.at(-1)}` }]) {
     lista = (await pedir(p)).filter(vale);
     if (lista.length) break;
   }

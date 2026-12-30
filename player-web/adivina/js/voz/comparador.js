@@ -88,6 +88,9 @@ export function esAcierto(r) {
   return r.puntos >= UMBRAL.puntos && r.coinciden >= UMBRAL.coinciden && r.nuevas >= UMBRAL.nuevas;
 }
 
+/** Encaja, pero casi todo son palabras del título. */
+export const soloTitulo = (r) => r.puntos >= UMBRAL.puntos && r.nuevas < UMBRAL.nuevas;
+
 /**
  * Decide un intento con todo lo escuchado hasta ahora (un resultado de comparar() por escucha, el mejor de cada una).
  *  - 'acierto': encaja con la letra.

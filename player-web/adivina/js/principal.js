@@ -10,6 +10,9 @@ import { Juego } from './juego/juego.js';
 import { TIPOS_PISTA } from './juego/pistas.js';
 import { PartidaEquipos } from './juego/equipos.js';
 import { Reloj } from './juego/reloj.js';
+import { hayEscucha, escuchar } from './voz/escucha.js';
+import { obtenerLetras } from './voz/letras.js';
+import { comparar, esAcierto, soloTitulo, decidir, MAX_ESCUCHAS } from './voz/comparador.js';
 import { GENEROS } from './biblioteca/biblioteca.js';
 import { ReproductorYouTube, buscarVideo, enlaceBusquedaYouTube, enlaceSpotify } from './fuentes/youtube.js';
 import { Visualizador } from './interfaz/visualizador.js';
@@ -31,6 +34,9 @@ const el = {
   btnSonido: $('btnSonido'), btnTerminar: $('btnTerminar'),
   marcador: $('marcador'), marcadorEq: [$('marcador1'), $('marcador2')], jug: [$('jug1'), $('jug2')],
   puntosEq: [$('puntos1'), $('puntos2')], totalEq: [$('total1'), $('total2')],
+  reglas: $('reglas'), avisoVoz: $('avisoVoz'), respuestaEtq: $('respuestaEtq'),
+  canta: $('canta'), btnCantar: $('btnCantar'), btnCantarTexto: $('btnCantarTexto'), cantaEstado: $('cantaEstado'), cantaOido: $('cantaOido'),
+  vistaTitulo: $('vistaTitulo'), cantaTitulo: $('cantaTitulo'), btnPistaArtista: $('btnPistaArtista'),
   reloj: $('reloj'), relojTexto: $('relojTexto'), relojEtq: $('relojEtq'), relojBarra: $('relojBarra'),
   turno: $('turno'), turnoBanner: $('turnoBanner'), turnoEtq: $('turnoEtq'), turnoTitulo: $('turnoTitulo'), turnoValor: $('turnoValor'),
   pistasPanel: $('pistasPanel'),
@@ -112,17 +118,18 @@ prepararMovil();
 // ---------------------------------------------------------------- partida guardada
 // Los móviles pueden recargar la página por su cuenta (falta de memoria, cambiar de app…): se guarda cada paso.
 let porRestaurar = null;
+const NOMBRE_CANTAR = { cantala: 'Cántala', titulo: 'Te toca cantar' };
 
 function guardar() {
   if (!juego?.actual) return;
-  guardarPartida({ modo, juego: juego.foto(), equipos: equipos ? { ...equipos } : null, restan: reloj.enMarcha ? reloj.restan : null });
+  guardarPartida({ modo, juego: juego.foto(), equipos: equipos ? { ...equipos } : null, restan: el.reloj.hidden ? null : reloj.restan });
 }
 
 function pintarContinuar() {
   const g = canciones.length ? leerPartida() : null;
   el.btnContinuar.hidden = !g;
   if (!g) return;
-  const nombre = [g.equipos ? 'Por equipos' : 'Clásico', g.modo.artista?.nombre].filter(Boolean).join(' · ');
+  const nombre = [NOMBRE_CANTAR[g.modo.cantar] || (g.equipos ? 'Por equipos' : 'Clásico'), g.modo.artista?.nombre].filter(Boolean).join(' · ');
   el.continuarTexto.textContent = g.equipos
     ? `${nombre} · tema ${g.equipos.tema} · ${g.equipos.puntos.join(' a ')}`
     : `${nombre} · ronda ${g.juego.ronda}`;
@@ -151,6 +158,7 @@ document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('clic
   const m = b.dataset.modo;
   if (m === 'clasico') iniciarModo({ tipo: 'clasico', artista: null });
   else if (m === 'equipos') abrirPrepararEquipos(null);
+  else if (m === 'cantala' || m === 'titulo') abrirPrepararEquipos(null, m);
   else if (m === 'cantante') abrirCantante();
 }));
 
@@ -218,24 +226,41 @@ el.btnCantanteJugar.addEventListener('click', () => {
 
 // ---------------------------------------------------------------- preparar equipos
 let artistaEquipos = null;
-function abrirPrepararEquipos(artista) {
+let cantarEquipos = null; // null | 'cantala' | 'titulo'
+const reglasEquipos = el.reglas.innerHTML;
+function abrirPrepararEquipos(artista, cantar = null) {
   artistaEquipos = artista;
+  cantarEquipos = cantar;
   const total = artista ? cancionesDeArtista(canciones, artista.key).length : canciones.length;
   const porEquipo = PartidaEquipos.temasPorEquipo(total);
-  el.equiposTitulo.textContent = artista ? `Por equipos · ${artista.nombre}` : 'Por equipos';
+  el.equiposTitulo.textContent = cantar ? NOMBRE_CANTAR[cantar] : artista ? `Por equipos · ${artista.nombre}` : 'Por equipos';
   el.equiposSubtitulo.textContent = artista
     ? `Solo sonarán temas donde aparece ${artista.nombre}.`
-    : 'Dos equipos, un ordenador. Gana quien más puntos sume.';
-  el.reglaTemas.textContent = `${porEquipo} temas cada uno`;
+    : cantar === 'cantala' ? 'Suena un trozo y el equipo tiene que cantar la canción.'
+      : cantar === 'titulo' ? 'Sale el título y el equipo tiene que cantar la canción.'
+        : 'Dos equipos, una pantalla. Gana quien más puntos sume.';
+  el.reglas.innerHTML = !cantar ? reglasEquipos : `
+    <li><b>Por turnos:</b> equipo 1, equipo 2, equipo 1… <span id="reglaTemas"></span>.</li>
+    <li><b>Cantad la letra</b> unos 10 segundos, la parte que queráis. No vale tararear ni decir solo el título.</li>
+    <li><b>Un intento:</b> si el juego os oye mal, os pide otro trozo sin gastarlo. Mientras cantáis, el reloj se para.</li>
+    <li><b>Puntos:</b> ${cantar === 'cantala' ? '3 con 1 segundo; cada ampliación de +2 s resta 1 (mínimo 1).' : '3 solo con el título; 2 si pedís ver el artista.'}</li>
+    <li><b>Tiempo:</b> 2 minutos por tema. Si falláis, el otro equipo tiene un intento y 1 minuto para robar por 1 punto.</li>`;
+  document.getElementById('reglaTemas').textContent = `${porEquipo} temas cada uno`;
+  el.avisoVoz.hidden = !cantar;
+  el.avisoVoz.textContent = hayEscucha
+    ? 'El micrófono solo se enciende al pulsar Cantar. El navegador puede enviar la voz a Apple o Google para entenderla; el juego no la guarda. En iPhone, usad Safari y no el icono de inicio.'
+    : 'Este navegador no entiende la voz. Usad Safari en el iPhone o Chrome en el ordenador.';
+  el.btnEquiposEmpezar.disabled = !!cantar && !hayEscucha;
   el.btnEquiposVolver.onclick = () => (artista ? abrirCantante() : mostrarPantalla('modos'));
   mostrarPantalla('equipos');
-  el.jugadores1.focus();
+  if (!matchMedia('(pointer: coarse)').matches) el.jugadores1.focus();
 }
 el.btnEquiposEmpezar.addEventListener('click', () => {
   motor.ensure();
   iniciarModo({
     tipo: 'equipos',
     artista: artistaEquipos,
+    cantar: cantarEquipos,
     jugadores: [el.jugadores1.value.trim(), el.jugadores2.value.trim()],
   });
 });
@@ -249,18 +274,24 @@ async function iniciarModo(m, previo = {}) {
     ? (previo.equipos || new PartidaEquipos({ jugadores: m.jugadores, totalCanciones: pool.length }))
     : null;
   document.body.classList.toggle('modo-equipos', !!equipos);
+  document.body.classList.toggle('modo-canta', !!m.cantar);
+  document.body.classList.toggle('modo-titulo', m.cantar === 'titulo');
+  el.canta.hidden = !m.cantar;
+  el.vistaTitulo.hidden = m.cantar !== 'titulo';
+  el.respuestaEtq.textContent = m.cantar ? 'AL MICRÓFONO' : '¿QUÉ CANCIÓN ES?';
   el.marcador.hidden = !equipos;
   el.turno.hidden = !equipos;
   el.pistasPanel.hidden = !!equipos;
   el.rondaEtq.textContent = equipos ? 'TEMA' : 'RONDA';
   el.rondaTotal.hidden = !equipos;
-  el.infoVuelta.textContent = [equipos ? 'Por equipos' : 'Clásico · sin puntos', m.artista?.nombre].filter(Boolean).join(' · ');
+  el.infoVuelta.textContent = [NOMBRE_CANTAR[m.cantar] || (equipos ? 'Por equipos' : 'Clásico · sin puntos'), m.artista?.nombre].filter(Boolean).join(' · ');
   if (equipos) pintarMarcador();
   mostrarPantalla('app');
   if (!visual) visual = new Visualizador($('visual'), motor, { onNivel: (n) => document.body.style.setProperty('--nivel', n) });
   pararReloj();
+  cancelarEscucha();
   juego?.cancelar();
-  juego = new Juego({ canciones: pool, todas: canciones, motor, efectos, eventos });
+  juego = new Juego({ canciones: pool, todas: canciones, motor, efectos, eventos, requisito: m.cantar ? letrasPreparadas : null });
   if (previo.foto) juego.restaurar(previo.foto); else porRestaurar = null;
   await juego.iniciar();
 }
@@ -354,6 +385,7 @@ function pintarRonda(j) {
   el.feedback.textContent = '';
   el.feedback.className = 'feedback';
   limpiarSeleccion(true);
+  if (modo.cantar) reiniciarCanto();
   pintarBarra(true);
   pintarProgreso(0, j.duracionFragmento);
   pintarPistas();
@@ -476,6 +508,7 @@ function pararReloj() { reloj.parar(); el.reloj.hidden = true; }
 function pasarARobo(motivo) {
   const falla = equipos.turno;
   equipos.pasarARobo();
+  if (modo.cantar) reiniciarCanto();
   iniciarReloj();
   guardar();
   el.turnoBanner.innerHTML = `<b>${esc(motivo)}</b>pierde el tema, pero no resta puntos`;
@@ -484,14 +517,112 @@ function pasarARobo(motivo) {
   pintarMarcador();
   pintarTurno();
   actualizarBotonMas();
-  el.estadoTexto.textContent = 'Robo: podéis volver a escucharlo, sin añadir segundos';
+  el.estadoTexto.textContent = 'Robo: sin añadir segundos';
   el.feedback.textContent = '';
   el.campo.focus();
 }
 
+// ---------------------------------------------------------------- modos de cantar
+let escucha = null; // sesión de micrófono en curso
+let escuchas = []; // resultados del intento actual
+let sordas = 0; // veces seguidas sin oír nada
+
+/** Antes de que suene una canción hay que tener su letra; sin letra no se puede jugar y se descarta. */
+async function letrasPreparadas(cancion) {
+  const letras = await obtenerLetras(cancion);
+  if (!letras.length) throw new Error('sin letra para comparar');
+  return letras;
+}
+
+function reiniciarCanto() {
+  cancelarEscucha();
+  escuchas = [];
+  sordas = 0;
+  el.btnRevelar.disabled = false;
+  el.btnCantar.disabled = false;
+  el.btnCantarTexto.textContent = 'Cantar';
+  el.cantaEstado.textContent = '';
+  el.cantaOido.textContent = '';
+  if (modo.cantar === 'titulo') {
+    el.vistaTitulo.hidden = false;
+    el.cantaTitulo.textContent = juego.actual.cancion.titulo;
+    const visto = juego.extras > 0;
+    el.btnPistaArtista.disabled = visto || equipos.fase === 'robo';
+    el.btnPistaArtista.textContent = visto ? juego.actual.cancion.artistasTexto : 'Ver el artista · resta 1 punto';
+  }
+}
+
+function cancelarEscucha() {
+  const s = escucha;
+  escucha = null;
+  s?.parar();
+  s?.limpiar();
+}
+
+el.btnPistaArtista.addEventListener('click', () => {
+  if (!juego?.actual || juego.resuelta || equipos?.fase !== 'turno' || juego.extras) return;
+  juego.extras = 1; // cuenta como una ampliación: vale 1 punto menos
+  el.btnPistaArtista.disabled = true;
+  el.btnPistaArtista.textContent = juego.actual.cancion.artistasTexto;
+  pintarTurno();
+  guardar();
+});
+
+el.btnCantar.addEventListener('click', async () => {
+  if (escucha) { escucha.parar(); el.btnCantarTexto.textContent = 'Comprobando…'; el.btnCantar.disabled = true; return; }
+  if (!juego?.actual || juego.resuelta) return;
+  const { cancion, extra: letras } = juego.actual;
+  juego.detenerAudio(); // que el micrófono no oiga la canción
+  el.btnPlay.classList.remove('sonando');
+  reloj.pausar();
+  el.btnRevelar.disabled = true;
+  el.canta.classList.add('oyendo');
+  el.cantaEstado.textContent = 'Os escucho…';
+  el.cantaOido.textContent = '';
+  const hasta = Date.now() + CONFIG.segundosCanto * 1000;
+  const pinta = () => {
+    const s = Math.ceil((hasta - Date.now()) / 1000);
+    if (s > 0 && !el.btnCantar.disabled) el.btnCantarTexto.textContent = `Ya está · ${s} s`;
+    else if (s <= 0) el.btnCantarTexto.textContent = 'Comprobando…';
+  };
+  const tic = setInterval(pinta, 250);
+  const sesion = escuchar({ segundos: CONFIG.segundosCanto, onTexto: (t) => { if (escucha === sesion) el.cantaOido.textContent = `«${t}»`; } });
+  sesion.limpiar = () => { clearInterval(tic); el.canta.classList.remove('oyendo'); };
+  escucha = sesion;
+  pinta();
+  let textos = [], fallo = null;
+  try { textos = await sesion.fin; } catch (e) { fallo = e.message; }
+  if (escucha !== sesion) return; // se cambió de tema o se terminó la partida
+  escucha = null;
+  sesion.limpiar();
+  el.btnCantar.disabled = false;
+  el.btnRevelar.disabled = false;
+
+  const r = textos.flatMap((t) => letras.map((l) => comparar(t, l, cancion.titulo)))
+    .sort((a, b) => esAcierto(b) - esAcierto(a) || b.puntos - a.puntos)[0];
+  if (fallo || !r || r.oidas < 3) { // no se ha oído nada: nunca cuenta como fallo
+    sordas += 1;
+    el.btnCantarTexto.textContent = 'Cantar';
+    el.cantaEstado.textContent = fallo || (sordas > 1
+      ? 'Sigo sin oíros. Revisad el permiso del micrófono; en iPhone, abrid el juego en Safari'
+      : 'No os he oído. Probad otra vez, más cerca del micrófono');
+    reloj.reanudar();
+    return;
+  }
+  sordas = 0;
+  escuchas.push(r);
+  const que = decidir(escuchas);
+  if (que === 'acierto') { juego.responder(cancion.id); return; }
+  if (que === 'no') { efectos.error(); eventos.onFallo(); return; }
+  el.cantaEstado.textContent = soloTitulo(r) ? 'Eso es casi solo el título: cantad otra parte'
+    : r.oidas < 8 ? 'Os he oído poco: cantad otro trozo' : 'Casi: cantad otro trozo para confirmarlo';
+  el.btnCantarTexto.textContent = `Cantar otro trozo (${escuchas.length + 1} de ${MAX_ESCUCHAS})`;
+  reloj.reanudar();
+});
+
 // ---------------------------------------------------------------- reproducción
 function reproducir() {
-  if (!juego?.actual || juego.resuelta) return;
+  if (!juego?.actual || juego.resuelta || escucha || modo.cantar === 'titulo') return;
   juego.reproducirFragmento();
   el.btnPlay.classList.add('sonando');
   el.estadoTexto.textContent = 'Sonando…';
@@ -508,7 +639,7 @@ el.btnPlay.addEventListener('click', () => {
 el.btnRepetir.addEventListener('click', reproducir);
 el.btnMas.addEventListener('click', ampliar);
 function ampliar() {
-  if (!juego?.actual || juego.resuelta || equipos?.fase === 'robo') return;
+  if (!juego?.actual || juego.resuelta || equipos?.fase === 'robo' || escucha || modo.cantar === 'titulo') return;
   if (juego.ampliar()) {
     pintarBarra();
     actualizarBotonMas();
@@ -662,6 +793,9 @@ function mostrarResultado(actual, acierto, premio) {
   const { cancion, info } = actual;
   const token = ++tokenResultado;
   pararReloj();
+  cancelarEscucha();
+  el.vistaTitulo.hidden = true;
+  el.btnCantar.disabled = true;
   guardar();
   el.btnPlay.classList.remove('sonando');
   document.body.classList.remove('robo');
@@ -673,7 +807,7 @@ function mostrarResultado(actual, acierto, premio) {
   if (equipos) {
     if (premio) {
       const seg = juego.duracionFragmento;
-      const como = premio.robado ? 'roba el tema' : `la ha sacado con ${fmt(seg).replace(',0', '')} ${seg === 1 ? 'segundo' : 'segundos'}`;
+      const como = premio.robado ? 'roba el tema' : modo.cantar === 'titulo' ? 'la ha cantado' : `la ha sacado con ${fmt(seg).replace(',0', '')} ${seg === 1 ? 'segundo' : 'segundos'}`;
       el.resultadoDetalle.innerHTML = `<span class="equipo-pill" style="--c:var(--equipo${premio.equipo + 1})">${esc(equipos.nombre(premio.equipo).toUpperCase())}</span>
         <span>${como}</span><span class="mas-puntos">+${premio.puntos}</span>`;
     } else el.resultadoDetalle.innerHTML = '<span>Nadie suma en este tema.</span>';
@@ -759,6 +893,7 @@ el.btnReintentar.addEventListener('click', pasarCancion);
 
 function pararTodo({ cancelar }) {
   pararReloj();
+  cancelarEscucha();
   tokenResultado++;
   clearTimeout(cargandoTimer);
   el.cargando.hidden = true;

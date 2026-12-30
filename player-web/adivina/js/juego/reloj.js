@@ -20,6 +20,10 @@ export class Reloj {
     this.onCambio(this.restan, this.total);
   }
 
+  /** Se detiene mientras el juego escucha: cantar no gasta tiempo. */
+  pausar() { this.parar(); }
+  reanudar() { if (this.restan > 0 && !this.enMarcha) this.iniciar(this.total, this.restan); }
+
   parar() { clearInterval(this._timer); this._timer = 0; }
 
   _tic() {

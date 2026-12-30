@@ -17,7 +17,8 @@ function guardarCache(id, inicio) {
 }
 
 export class Juego {
-  constructor({ canciones, todas, motor, efectos, eventos }) {
+  constructor({ canciones, todas, motor, efectos, eventos, requisito }) {
+    this.requisito = requisito; // opcional: async (cancion) => dato necesario para jugarla (p. ej. la letra); si falla, se descarta
     this.canciones = canciones; // las que pueden sonar (toda la biblioteca o solo las de un artista)
     this.todas = todas || canciones; // las que se pueden elegir como respuesta
     this.motor = motor;
@@ -45,11 +46,12 @@ export class Juego {
       const { cancion, nuevaVuelta } = forzada ? { cancion: forzada, nuevaVuelta: false } : this.selector.siguiente();
       if (!cancion) throw new Error('No hay canciones con audio disponible');
       try {
+        const extra = this.requisito ? await this.requisito(cancion) : null;
         const info = await obtenerPista(cancion.fuente.deezerId);
         const buffer = await this.motor.load(info.preview);
         const fragmento = this._calcularFragmento(cancion, buffer);
         this._forzada = null;
-        return { cancion, info, buffer, fragmento, nuevaVuelta, foto: this.selector.foto() };
+        return { cancion, extra, info, buffer, fragmento, nuevaVuelta, foto: this.selector.foto() };
       } catch (err) {
         if (err.red) {
           // Problema de conexión: la canción se devuelve a la lista (no es culpa suya).

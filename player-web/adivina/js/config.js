@@ -9,6 +9,8 @@ export const CONFIG = {
   // Por equipos: segundos para responder cada tema y para el intento de robo.
   segundosTurno: 120,
   segundosRobo: 60,
+  // Modos de cantar: segundos de cada escucha.
+  segundosCanto: 12,
   // Fundido mínimo (s) al principio y final de cada fragmento para evitar chasquidos.
   // Está DENTRO del fragmento: dura exactamente fragmentSeconds.
   clickFade: 0.010,

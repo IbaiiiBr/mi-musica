@@ -101,13 +101,6 @@
         <span class="modo__texto">Todos frente a la pantalla. Debatís, cantáis y decidís juntos. Sin puntos, solo fiesta.</span>
         <span class="modo__chips"><span class="chip">Sin puntos</span><span class="chip">Con pistas</span><span class="chip">Todos juntos</span></span>
       </button>
-      <button class="modo modo--fucsia" data-modo="sala" disabled aria-describedby="salaPronto">
-        <span class="modo__badge" id="salaPronto">PRÓXIMAMENTE</span>
-        <span class="modo__ico"><svg class="ico"><use href="#i-phone"/></svg><i class="modo__senal"></i></span>
-        <span class="modo__nombre">Sala con móviles</span>
-        <span class="modo__texto">Cada uno con su móvil y un botón. El más rápido responde: acierto suma, fallo resta.</span>
-        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">50 temas</span><span class="chip">Desde el móvil</span></span>
-      </button>
       <button class="modo modo--sol" data-modo="equipos">
         <span class="modo__ico"><svg class="ico"><use href="#i-trophy"/></svg></span>
         <span class="modo__nombre">Por equipos</span>
@@ -119,6 +112,25 @@
         <span class="modo__nombre">Por cantante</span>
         <span class="modo__texto">Elige un artista y solo sonarán temas donde aparece. En modo fiesta o competición.</span>
         <span class="modo__chips"><span class="chip" id="chipArtistas">Artistas</span><span class="chip">Clásico o competición</span></span>
+      </button>
+      <button class="modo modo--cian" data-modo="cantala">
+        <span class="modo__ico"><svg class="ico"><use href="#i-mic"/></svg></span>
+        <span class="modo__nombre">Cántala</span>
+        <span class="modo__texto">Suena un trozo y, en vez de escribirla, la cantáis. El juego escucha y decide.</span>
+        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">Por equipos</span><span class="chip">Micrófono</span></span>
+      </button>
+      <button class="modo modo--sol" data-modo="titulo">
+        <span class="modo__ico"><svg class="ico"><use href="#i-type"/></svg></span>
+        <span class="modo__nombre">Te toca cantar</span>
+        <span class="modo__texto">Sale el título y no suena nada. ¿Os sabéis la letra? Demostradlo al micrófono.</span>
+        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">Por equipos</span><span class="chip">Micrófono</span></span>
+      </button>
+      <button class="modo modo--fucsia" data-modo="sala" disabled aria-describedby="salaPronto">
+        <span class="modo__badge" id="salaPronto">PRÓXIMAMENTE</span>
+        <span class="modo__ico"><svg class="ico"><use href="#i-phone"/></svg><i class="modo__senal"></i></span>
+        <span class="modo__nombre">Sala con móviles</span>
+        <span class="modo__texto">Cada uno con su móvil y un botón. El más rápido responde: acierto suma, fallo resta.</span>
+        <span class="modo__chips"><span class="chip">Con puntos</span><span class="chip">50 temas</span><span class="chip">Desde el móvil</span></span>
       </button>
     </div>
   </section>
@@ -198,12 +210,13 @@
         <p class="equipo-card__nota">Juega después</p>
       </div>
     </div>
-    <ul class="reglas">
+    <ul class="reglas" id="reglas">
       <li><b>Por turnos:</b> equipo 1, equipo 2, equipo 1… <span id="reglaTemas">10 temas cada uno</span>.</li>
       <li><b>Tiempo:</b> 2 minutos por tema. Si se acaban, el otro equipo puede robar.</li>
       <li><b>Puntos:</b> 3 si la sacáis con 1 segundo; cada ampliación de +2 s resta 1 (mínimo 1).</li>
       <li><b>Robo:</b> si un equipo falla o pasa, el otro tiene un intento y 1 minuto. Vale 1 punto. Fallar no resta.</li>
     </ul>
+    <p id="avisoVoz" class="subtitulo subtitulo--centro" hidden></p>
     <div class="centro">
       <button id="btnEquiposEmpezar" class="btn btn--neon btn--xl"><svg class="ico"><use href="#i-play"/></svg>Empezar</button>
     </div>
@@ -289,6 +302,13 @@
           <p class="atajos"><kbd>Espacio</kbd> reproducir · <kbd>+</kbd> añadir 2 s · <kbd>Enter</kbd> enviar</p>
         </div>
 
+        <!-- Te toca cantar: solo el título -->
+        <div id="vistaTitulo" class="canta-titulo" hidden>
+          <p class="etiqueta">CANTAD ESTA</p>
+          <p id="cantaTitulo" class="canta-titulo__nombre"></p>
+          <button id="btnPistaArtista" class="btn btn--borde">Ver el artista · resta 1 punto</button>
+        </div>
+
         <!-- Resultado (acierto / revelado) -->
         <div class="escenario__resultado" id="vistaResultado" hidden>
           <div class="rayos" aria-hidden="true"></div>
@@ -341,7 +361,12 @@
         </section>
 
         <section class="panel panel--cian respuesta">
-          <p class="etiqueta etiqueta--cian">¿QUÉ CANCIÓN ES?</p>
+          <p id="respuestaEtq" class="etiqueta etiqueta--cian">¿QUÉ CANCIÓN ES?</p>
+          <div id="canta" class="canta" hidden>
+            <button id="btnCantar" class="btn btn--neon btn--lg btn--bloque"><svg class="ico"><use href="#i-mic"/></svg><span id="btnCantarTexto">Cantar</span></button>
+            <p id="cantaEstado" class="canta__estado" role="status"></p>
+            <p id="cantaOido" class="canta__oido"></p>
+          </div>
           <div class="buscador" id="buscador">
             <svg class="ico buscador__ico"><use href="#i-search"/></svg>
             <label for="campoBusqueda" class="oculto">Título o artista</label>

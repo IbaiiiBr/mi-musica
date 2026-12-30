@@ -194,10 +194,10 @@ body.modo-equipos { --rejilla: var(--lila); }
 @keyframes eq { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
 
 /* ---------- Modos ---------- */
-.modos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 22px; margin-top: 30px; align-items: stretch; }
+.modos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; margin-top: 30px; align-items: stretch; }
 .modo {
   --c: var(--cian); --c-claro: var(--cian-claro);
-  position: relative; min-height: 380px; border-radius: 26px; border: 0; padding: 26px 22px; text-align: left; cursor: pointer;
+  position: relative; min-height: 300px; border-radius: 26px; border: 0; padding: 26px 22px; text-align: left; cursor: pointer;
   background: rgba(20, 6, 40, .72); box-shadow: inset 0 0 0 1px rgba(255, 43, 214, .25); backdrop-filter: blur(8px);
   display: flex; flex-direction: column; gap: 12px; color: var(--texto);
   transition: transform .25s cubic-bezier(.2, .9, .3, 1.2), box-shadow .25s, background .25s;
@@ -615,6 +615,16 @@ body.robo #btnEnviar { background: var(--turno); color: var(--noche); }
   .podio__col { width: 150px; }
 }
 body.modo-equipos .sugerencias { max-height: min(380px, max(150px, calc(var(--alto-visible, 100vh) - 170px))); }
+/* ---------- Modos de cantar ---------- */
+body.modo-canta .buscador, body.modo-canta .seleccion, body.modo-canta #btnEnviar, body.modo-canta .atajos { display: none !important; }
+body.modo-titulo #vistaJuego { display: none; }
+body.modo-titulo .escenario { min-height: 0; }
+.canta { display: grid; gap: 10px; }
+.canta.oyendo #btnCantar { background: var(--fallo); animation: parpadeo 1.4s infinite; }
+.canta__estado { margin: 0; font-weight: 600; text-align: center; min-height: 1.45em; }
+.canta__oido { margin: 0; color: var(--texto-2); font-size: .92rem; text-align: center; overflow-wrap: anywhere; }
+.canta-titulo { display: grid; justify-items: center; align-content: center; gap: 18px; padding: 40px 12px; text-align: center; width: 100%; min-width: 0; }
+.canta-titulo__nombre { margin: 0; font: 800 clamp(1.9rem, 5vw, 3.6rem)/1.15 var(--f-tit); overflow-wrap: anywhere; text-shadow: 0 0 18px color-mix(in srgb, var(--turno, var(--cian)) 60%, transparent); }
 /* En móviles: sin teclado físico y con menos carga gráfica (ayuda a que el sistema no recargue la página). */
 @media (pointer: coarse) {
   .atajos { display: none; }
@@ -623,4 +633,42 @@ body.modo-equipos .sugerencias { max-height: min(380px, max(150px, calc(var(--al
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Partida por equipos en móvil: todo a la vista, sin deslizar ---------- */
+@media (max-width: 720px) {
+  .modo-equipos .app { gap: 8px; }
+  .modo-equipos .marcador { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .modo-equipos .vs--marcador { display: none; }
+  .modo-equipos .marcador__equipo { gap: 8px; padding: 9px 12px; border-radius: 16px; }
+  .modo-equipos .marcador__nombre { font-size: .86rem; }
+  .modo-equipos .marcador__jugadores { font-size: .78rem; margin: 0 0 5px; min-height: 0; }
+  .modo-equipos .marcador__puntos { gap: 3px; }
+  .modo-equipos .marcador__puntos i { width: 8px; height: 8px; }
+  .modo-equipos .marcador__total { font-size: 1.8rem; }
+  .modo-equipos .tablero, .modo-equipos .lateral { gap: 10px; }
+  .modo-equipos .escenario { min-height: 0; padding: 8px 12px; }
+  .modo-equipos .escenario__juego { gap: 12px; padding: 0; }
+  .modo-equipos .reproductor { width: 132px; height: 132px; min-height: 0; }
+  .modo-equipos .reproductor .btn-play { width: 104px; height: 104px; }
+  .modo-equipos .reproductor .btn-play .ico { width: 42px; height: 42px; }
+  .modo-equipos .onda { width: 104px; height: 104px; margin: -52px 0 0 -52px; }
+  .modo-equipos .aro { width: 124px; height: 124px; margin: -62px 0 0 -62px; }
+  .modo-equipos .duracion__cabecera { margin-bottom: 6px; }
+  .modo-equipos .controles { gap: 8px; flex-wrap: nowrap; }
+  .modo-equipos .controles .btn { padding: 0 14px; min-height: 44px; font-size: .9rem; }
+  .modo-equipos .turno, .modo-equipos.robo .turno { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 0; background: none; border: 0; box-shadow: none; text-align: center; }
+  .modo-equipos .turno .etiqueta { display: none; }
+  .modo-equipos .turno.robo { animation: none; }
+  .modo-equipos .turno__valor { align-self: center; }
+  .modo-equipos .turno__banner { width: 100%; margin: 0; padding: 7px 12px; min-height: 0; border-radius: 12px; }
+  .modo-equipos .turno__titulo { display: none; } /* el reloj ya dice a quién le toca */
+  .modo-equipos .turno__valor { margin: 0; }
+  .modo-equipos .turno[hidden] { display: none; }
+  .modo-equipos .duracion__tiempo { white-space: nowrap; }
+  .modo-equipos .respuesta { padding: 14px; }
+  .modo-equipos #btnSiguiente:disabled { display: none; }
+  .modo-equipos .respuesta .etiqueta { display: none; }
+  .modo-canta .canta__estado:empty, .modo-canta .canta__oido:empty { display: none; }
+  .canta-titulo { padding: 26px 8px; gap: 14px; }
 }
