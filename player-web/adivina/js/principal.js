@@ -12,11 +12,13 @@ import { PartidaEquipos } from './juego/equipos.js';
 import { GENEROS } from './biblioteca/biblioteca.js';
 import { ReproductorYouTube, buscarVideo, enlaceBusquedaYouTube, enlaceSpotify } from './fuentes/youtube.js';
 import { Visualizador } from './interfaz/visualizador.js';
+import { guardarPartida, leerPartida, borrarPartida } from './juego/guardado.js';
+import { prepararMovil, pantallaCompleta, mantenerEncendida } from './interfaz/movil.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
   inicio: $('inicio'), modos: $('modos'), cantante: $('cantante'), equipos: $('equipos'), fin: $('fin'),
-  btnJugar: $('btnJugar'), btnJugarTexto: $('btnJugarTexto'), portadaInfo: $('portadaInfo'), chipArtistas: $('chipArtistas'),
+  btnJugar: $('btnJugar'), btnJugarTexto: $('btnJugarTexto'), btnContinuar: $('btnContinuar'), continuarTexto: $('continuarTexto'), portadaInfo: $('portadaInfo'), chipArtistas: $('chipArtistas'),
   // por cantante
   buscaArtista: $('buscaArtista'), cuentaArtistas: $('cuentaArtistas'), artistas: $('artistas'), viniloSigla: $('viniloSigla'),
   artistaNombre: $('artistaNombre'), artistaTotal: $('artistaTotal'), subCompeticion: $('subCompeticion'), btnCantanteJugar: $('btnCantanteJugar'),
@@ -79,6 +81,8 @@ function mostrarPantalla(nombre) {
   for (const p of PANTALLAS) el[p].hidden = p !== nombre;
   document.body.dataset.pantalla = nombre;
   window.scrollTo(0, 0);
+  mantenerEncendida(nombre === 'app'); // que el móvil no se bloquee a mitad de partida
+  if (nombre === 'inicio') pintarContinuar();
 }
 document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click', () => mostrarPantalla(b.dataset.ir)));
 
@@ -93,13 +97,51 @@ document.querySelectorAll('[data-ir]').forEach((b) => b.addEventListener('click'
     el.btnJugarTexto.textContent = 'JUGAR';
     el.portadaInfo.textContent = `${canciones.length} canciones · reguetón · trap latino · trap español · drill español`;
     el.chipArtistas.textContent = `${destacados.length} artistas`;
+    pintarContinuar();
   } catch (err) {
     el.btnJugarTexto.textContent = 'No se pudo cargar';
-    el.portadaInfo.textContent = `${err.message}. ¿Has abierto el juego con JUGAR.bat?`;
+    el.portadaInfo.textContent = `${err.message}. ${CONFIG.usarIntermediario ? '¿Has abierto el juego con JUGAR.bat?' : 'Comprueba internet y recarga la página.'}`;
   }
 })();
 
-el.btnJugar.addEventListener('click', () => { motor.ensure(); mostrarPantalla('modos'); });
+el.btnJugar.addEventListener('click', () => { motor.ensure(); pantallaCompleta(); mostrarPantalla('modos'); });
+prepararMovil();
+
+// ---------------------------------------------------------------- partida guardada
+// Los móviles pueden recargar la página por su cuenta (falta de memoria, cambiar de app…): se guarda cada paso.
+let porRestaurar = null;
+
+function guardar() {
+  if (!juego?.actual) return;
+  guardarPartida({ modo, juego: juego.foto(), equipos: equipos ? { ...equipos } : null });
+}
+
+function pintarContinuar() {
+  const g = canciones.length ? leerPartida() : null;
+  el.btnContinuar.hidden = !g;
+  if (!g) return;
+  const nombre = [g.equipos ? 'Por equipos' : 'Clásico', g.modo.artista?.nombre].filter(Boolean).join(' · ');
+  el.continuarTexto.textContent = g.equipos
+    ? `${nombre} · tema ${g.equipos.tema} · ${g.equipos.puntos.join(' a ')}`
+    : `${nombre} · ronda ${g.juego.ronda}`;
+}
+
+el.btnContinuar.addEventListener('click', () => {
+  const g = leerPartida();
+  if (!g) { pintarContinuar(); return; }
+  motor.ensure();
+  pantallaCompleta();
+  const eq = g.equipos ? PartidaEquipos.desde(g.equipos) : null;
+  if (eq?.resuelto && eq.ultimoTema) { // ya estaba terminada: directamente al podio
+    modo = g.modo; equipos = eq; juego = null;
+    mostrarFinEquipos();
+    return;
+  }
+  // El tema a medias vuelve a empezar desde el mismo punto (mismo turno, segundos y pistas).
+  if (eq && !g.juego.resuelta) { porRestaurar = { ...g.juego, fase: eq.fase }; eq.tema -= 1; }
+  else if (!g.juego.resuelta) porRestaurar = g.juego;
+  iniciarModo(g.modo, { equipos: eq, foto: g.juego });
+});
 
 // ---------------------------------------------------------------- menú de modos
 document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => {
@@ -216,6 +258,7 @@ async function iniciarModo(m, previo = {}) {
   if (!visual) visual = new Visualizador($('visual'), motor, { onNivel: (n) => document.body.style.setProperty('--nivel', n) });
   juego?.cancelar();
   juego = new Juego({ canciones: pool, todas: canciones, motor, efectos, eventos });
+  if (previo.foto) juego.restaurar(previo.foto); else porRestaurar = null;
   await juego.iniciar();
 }
 
@@ -243,7 +286,16 @@ const eventos = {
   onAviso(msg) { mostrarAviso(msg, 5000); },
   onRonda(j) {
     if (equipos) equipos.nuevoTema();
+    const r = porRestaurar;
+    porRestaurar = null;
+    const misma = r && r.cancion === j.actual.cancion.id;
+    if (misma) j.extras = Math.min(r.extras, j.maxExtras);
+    if (misma && equipos && r.fase === 'robo') equipos.pasarARobo();
     pintarRonda(j);
+    if (misma && !equipos) {
+      for (const b of [...el.pistas.children]) if (r.pistas.includes(b.dataset.id)) usarPista(TIPOS_PISTA.find((x) => x.id === b.dataset.id), b);
+    }
+    guardar();
   },
   onProgreso(t, total) { pintarProgreso(t, total); },
   onFinFragmento() {
@@ -390,6 +442,7 @@ function pintarTurno() {
 function pasarARobo(motivo) {
   const falla = equipos.turno;
   equipos.pasarARobo();
+  guardar();
   el.turnoBanner.innerHTML = `<b>${esc(motivo)}</b>pierde el tema, pero no resta puntos`;
   el.turnoBanner.hidden = false;
   el.marcadorEq[falla].classList.remove('falla'); void el.marcadorEq[falla].offsetWidth; el.marcadorEq[falla].classList.add('falla');
@@ -424,6 +477,7 @@ function ampliar() {
   if (juego.ampliar()) {
     pintarBarra();
     actualizarBotonMas();
+    guardar();
     el.btnPlay.classList.add('sonando');
     el.estadoTexto.textContent = `Sonando ${fmt(juego.duracionFragmento)} s…`;
   }
@@ -445,6 +499,7 @@ function usarPista(p, boton) {
   if (!juego?.actual || boton.classList.contains('usada')) return;
   const valor = juego.usarPista(p.id);
   revelarPista(p, boton, valor);
+  guardar();
 }
 function revelarPista(p, boton, valor) {
   boton.classList.add('usada');
@@ -509,15 +564,16 @@ function resaltar(texto, consulta) {
 function actualizarSugerencias() {
   const q = el.campo.value.trim();
   if (!q) { cerrarSugerencias(); return; }
-  sugeridas = buscar(canciones, q, CONFIG.maxSuggestions);
+  sugeridas = buscar(canciones, q);
   indiceActivo = sugeridas.length ? 0 : -1;
   el.sugerencias.innerHTML = sugeridas.length
-    ? sugeridas.map((c, i) => `<li class="sug${i === 0 ? ' activa' : ''}" role="option" data-i="${i}">
+    ? `<li class="sug__cuenta" role="presentation">${sugeridas.length} ${sugeridas.length === 1 ? 'canción' : 'canciones'}</li>` + sugeridas.map((c, i) => `<li class="sug${i === 0 ? ' activa' : ''}" role="option" data-i="${i}">
         <span class="sug__num"><svg class="ico"><use href="#i-wave"/></svg></span>
-        <span class="sug__txt"><div class="sug__titulo">${resaltar(c.titulo, q)}</div><div class="sug__artista">${esc(c.artistasTexto)}</div></span>
+        <span class="sug__txt"><div class="sug__titulo">${resaltar(c.titulo, q)}</div><div class="sug__artista">${resaltar(c.artistasTexto, q)}</div></span>
       </li>`).join('')
     : '<li class="sug sug--vacia">No hay canciones con ese nombre en la biblioteca</li>';
   el.sugerencias.hidden = false;
+  el.sugerencias.scrollTop = 0;
 }
 el.sugerencias.addEventListener('mousedown', (e) => {
   const li = e.target.closest('.sug[data-i]');
@@ -528,8 +584,9 @@ el.sugerencias.addEventListener('mousedown', (e) => {
 function moverActiva(d) {
   if (el.sugerencias.hidden || !sugeridas.length) return;
   indiceActivo = (indiceActivo + d + sugeridas.length) % sugeridas.length;
-  [...el.sugerencias.children].forEach((li, i) => li.classList.toggle('activa', i === indiceActivo));
-  el.sugerencias.children[indiceActivo]?.scrollIntoView({ block: 'nearest' });
+  const filas = [...el.sugerencias.querySelectorAll('[data-i]')];
+  filas.forEach((li, i) => li.classList.toggle('activa', i === indiceActivo));
+  filas[indiceActivo]?.scrollIntoView({ block: 'nearest' });
 }
 function cerrarSugerencias() { el.sugerencias.hidden = true; }
 function elegir(c) {
@@ -543,6 +600,7 @@ function elegir(c) {
   el.btnEnviar.disabled = false;
   el.feedback.textContent = '';
   el.feedback.className = 'feedback';
+  if (matchMedia('(pointer: coarse)').matches) el.campo.blur(); // cierra el teclado del móvil
   el.btnEnviar.focus();
 }
 function limpiarSeleccion(borrarTexto) {
@@ -568,6 +626,7 @@ el.btnRevelar.addEventListener('click', () => {
 function mostrarResultado(actual, acierto, premio) {
   const { cancion, info } = actual;
   const token = ++tokenResultado;
+  guardar();
   el.btnPlay.classList.remove('sonando');
   document.body.classList.remove('robo');
   el.vistaJuego.hidden = true;
@@ -675,6 +734,7 @@ el.btnTerminar.addEventListener('click', () => {
   if (!juego) return;
   if (equipos) { mostrarFinEquipos({ terminada: true }); return; }
   const n = juego.ronda;
+  borrarPartida();
   pararTodo({ cancelar: true });
   juego = null;
   el.finChip.textContent = modo.artista ? `Clásico · ${modo.artista.nombre}` : 'Clásico';
@@ -690,7 +750,7 @@ el.btnTerminar.addEventListener('click', () => {
 
 function mostrarFinEquipos({ terminada = false } = {}) {
   pararTodo({ cancelar: terminada });
-  if (terminada) juego = null;
+  if (terminada) { juego = null; borrarPartida(); }
   const e = equipos;
   const ganador = e.puntos[0] === e.puntos[1] ? -1 : (e.puntos[0] > e.puntos[1] ? 0 : 1);
   el.finChip.textContent = terminada ? `Tema ${e.tema} / ${e.totalTemas} · partida terminada` : `${e.totalTemas} / ${e.totalTemas} · fin de la partida`;
@@ -733,7 +793,7 @@ el.finAcciones.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-fin]');
   if (!b) return;
   const accion = b.dataset.fin;
-  if (accion === 'modos') { pararTodo({ cancelar: true }); juego = null; mostrarPantalla('modos'); return; }
+  if (accion === 'modos') { borrarPartida(); pararTodo({ cancelar: true }); juego = null; mostrarPantalla('modos'); return; }
   if (accion === 'otra') { iniciarModo(modo); return; }
   // Revancha por equipos: misma partida de canciones (no se repiten) salvo que se terminara a mitad.
   equipos.revancha({ mantenerPuntos: accion === 'seguir' });

@@ -22,6 +22,23 @@ export class Selector {
     this.descartadas = new Set(); // sin audio disponible en esta sesión
   }
 
+  /** Estado mínimo para poder continuar la partida tras recargar la página. */
+  foto() {
+    return {
+      vuelta: this.vuelta,
+      restantes: [...this.restantes],
+      historial: this.historial.slice(-3).map((c) => c.id),
+      descartadas: [...this.descartadas],
+    };
+  }
+  restaurar(f) {
+    const porId = new Map(this.todas.map((c) => [c.id, c]));
+    this.vuelta = f.vuelta;
+    this.restantes = new Set(f.restantes.filter((id) => porId.has(id)));
+    this.historial = f.historial.map((id) => porId.get(id)).filter(Boolean);
+    this.descartadas = new Set(f.descartadas);
+  }
+
   get totalDisponibles() { return this.todas.length - this.descartadas.size; }
 
   marcarNoDisponible(cancion) {

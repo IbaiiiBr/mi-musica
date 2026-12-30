@@ -30,6 +30,10 @@ export class PartidaEquipos {
     this.resultados = [Array(this.porEquipo).fill(null), Array(this.porEquipo).fill(null)]; // ok | robada | nadie
   }
 
+  static desde(datos) {
+    return Object.assign(new PartidaEquipos({ totalCanciones: 2 }), datos);
+  }
+
   get totalTemas() { return this.porEquipo * 2; }
   get turno() { return (this.tema - 1) % 2; } // equipo dueño del tema actual
   get resuelto() { return this.fase === 'resuelto'; }

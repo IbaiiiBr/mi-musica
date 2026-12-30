@@ -2,7 +2,13 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Adivina el tema">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/icono-180.png">
   <title>ADIVINA EL TEMA</title>
   <meta name="description" content="Escucha 1 segundo y adivina el temazo.">
   <meta name="theme-color" content="#05010c">
@@ -69,10 +75,14 @@
     </h1>
     <div class="inicio__abajo">
       <p class="inicio__lema">Un segundo. Un temazo. ¿Lo sacáis?</p>
+      <button id="btnContinuar" class="continuar" hidden>
+        <b>Continuar partida</b><span id="continuarTexto"></span>
+      </button>
       <button id="btnJugar" class="btn btn--neon btn--xl" disabled>
         <svg class="ico"><use href="#i-play"/></svg><span id="btnJugarTexto">Cargando biblioteca…</span>
       </button>
       <p id="portadaInfo" class="inicio__info"></p>
+      <p id="ayudaInstalar" class="inicio__ayuda" hidden>Para jugar a pantalla completa: <b>Compartir</b> → <b>Añadir a pantalla de inicio</b></p>
     </div>
   </section>
 

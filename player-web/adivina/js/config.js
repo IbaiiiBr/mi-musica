@@ -19,6 +19,4 @@ export const CONFIG = {
   // Tiempo máximo de espera de cada petición de red (ms) antes de darla por fallida.
   trackTimeoutMs: 6000,
   audioTimeoutMs: 12000,
-  // Sugerencias máximas en el buscador.
-  maxSuggestions: 8,
 };

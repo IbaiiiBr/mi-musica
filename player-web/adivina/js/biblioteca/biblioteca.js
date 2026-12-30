@@ -11,6 +11,9 @@ export const GENEROS = {
   DE: 'Drill español',
 };
 
+// Otros nombres con los que se busca a un artista (clave: nombre normalizado de la biblioteca).
+const ALIAS = { jhayco: 'jhay cortez' };
+
 /** Época derivada del año, usada para mezclar la selección. */
 export function epoca(year) {
   if (year < 2010) return 'clasico';
@@ -76,7 +79,7 @@ export async function cargarBiblioteca() {
       epoca: epoca(c.anio),
       artistasTexto: c.artistas.join(', '),
       _tituloN: normalizar(c.titulo),
-      _artistasN: c.artistas.map(normalizar),
+      _artistasN: c.artistas.map((a) => { const n = normalizar(a); return ALIAS[n] ? `${n} ${ALIAS[n]}` : n; }),
       _artistaKeys: c.artistas.map((a) => normalizar(a).replace(/\s/g, '')),
     });
   }

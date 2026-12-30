@@ -41,27 +41,44 @@ export class Juego {
     let fallosRed = 0;
     for (let intentos = 0; intentos < 25; intentos++) {
       if (this.cancelado) throw new Error('Partida terminada');
-      const { cancion, nuevaVuelta } = this.selector.siguiente();
+      const forzada = this._forzada; // al continuar una partida guardada, primero la canción que estaba sonando
+      const { cancion, nuevaVuelta } = forzada ? { cancion: forzada, nuevaVuelta: false } : this.selector.siguiente();
       if (!cancion) throw new Error('No hay canciones con audio disponible');
       try {
         const info = await obtenerPista(cancion.fuente.deezerId);
         const buffer = await this.motor.load(info.preview);
         const fragmento = this._calcularFragmento(cancion, buffer);
-        return { cancion, info, buffer, fragmento, nuevaVuelta };
+        this._forzada = null;
+        return { cancion, info, buffer, fragmento, nuevaVuelta, foto: this.selector.foto() };
       } catch (err) {
         if (err.red) {
           // Problema de conexión: la canción se devuelve a la lista (no es culpa suya).
-          this.selector.devolver(cancion);
+          if (!forzada) this.selector.devolver(cancion);
           console.warn(`[juego] conexión: ${err.message}`);
           if (++fallosRed >= 2) throw new Error(`${err.message}. Comprueba internet${CONFIG.usarIntermediario ? ' y que la ventana del servidor sigue abierta' : ''}.`);
           await new Promise((r) => setTimeout(r, 800));
         } else {
           console.warn(`[juego] "${cancion.titulo}" no disponible ahora: ${err.message}`);
+          this._forzada = null;
           this.selector.marcarNoDisponible(cancion);
         }
       }
     }
     throw new Error('No se pudo preparar ninguna canción. Comprueba la conexión a internet.');
+  }
+
+  /** Datos para guardar la partida en curso (solo tras empezar la primera ronda). */
+  foto() {
+    return {
+      ronda: this.ronda, cancion: this.actual.cancion.id, resuelta: this.resuelta, extras: this.extras,
+      pistas: [...this.pistas.usadas], selector: this.actual.foto,
+    };
+  }
+  /** Prepara el juego para seguir donde se quedó. Se llama antes de iniciar(). */
+  restaurar(f) {
+    this.selector.restaurar(f.selector);
+    this.ronda = f.resuelta ? f.ronda : f.ronda - 1;
+    if (!f.resuelta) this._forzada = this.canciones.find((c) => c.id === f.cancion) || null;
   }
 
   /** Detiene la partida: lo que estuviera cargando ya no tocará la pantalla. */
