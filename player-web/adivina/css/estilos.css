@@ -42,7 +42,7 @@ body {
   font-size: 16px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
   --nivel: 0;
   --rejilla: var(--fucsia);
 }
@@ -322,6 +322,13 @@ body.modo-equipos .ronda__etq, body.modo-equipos .ronda__total { color: var(--li
 .turno .etiqueta { margin: 0; color: color-mix(in srgb, var(--turno, var(--fucsia)) 55%, #fff); }
 .turno__titulo { margin: 0; font-family: var(--f-tit); font-weight: 800; font-size: 1.45rem; line-height: 1.15; }
 .turno__valor { align-self: flex-start; margin-top: 6px; display: inline-flex; align-items: center; height: 34px; padding: 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--acierto); color: #b9ffd9; font-family: var(--f-tit); font-weight: 800; font-size: .8rem; }
+.reloj { --c: var(--turno, var(--sol)); position: sticky; top: calc(8px + env(safe-area-inset-top)); z-index: 15; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 12px; padding: 10px 18px; border-radius: 16px; background: #12052a; box-shadow: inset 0 0 0 2px var(--c), 0 8px 24px rgba(0, 0, 0, .5); }
+.reloj__etq { color: var(--texto-2); font-weight: 600; }
+.reloj__texto { font: 800 1.4rem var(--f-tit); font-variant-numeric: tabular-nums; }
+.reloj__pista { grid-column: 1 / -1; height: 5px; border-radius: 5px; overflow: hidden; background: rgba(255, 233, 251, .12); }
+.reloj__pista i { display: block; height: 100%; background: var(--c); transform-origin: left; }
+.reloj--urgente { --c: var(--fallo); }
+.reloj--urgente .reloj__texto { color: var(--fallo); animation: parpadeo 1s infinite; }
 .turno__banner { position: relative; overflow: hidden; margin: 0 0 8px; padding: 10px 16px; border-radius: 14px; background: #2a0233; box-shadow: inset 0 0 0 2px var(--fallo); color: var(--texto-2); font-size: .92rem; }
 .turno__banner b { color: #ff9db5; font-family: var(--f-tit); font-weight: 800; display: block; }
 .turno__banner::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 61, 110, .2), transparent); animation: barrido 1.6s linear infinite; }
@@ -470,6 +477,7 @@ body.modo-equipos .ronda__etq, body.modo-equipos .ronda__total { color: var(--li
 @keyframes desplegar { from { opacity: 0; transform: translateY(-6px); } }
 .sug__cuenta { padding: 6px 12px 8px; color: var(--texto-3); font-size: .86rem; font-weight: 600; }
 #campoBusqueda { scroll-margin-top: calc(14px + env(safe-area-inset-top)); }
+body.modo-equipos #campoBusqueda { scroll-margin-top: calc(92px + env(safe-area-inset-top)); }
 .sug { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; cursor: pointer; }
 .sug.activa, .sug:hover { background: rgba(24, 240, 255, .1); }
 .sug__num { width: 30px; height: 30px; flex: none; border-radius: 8px; background: rgba(24, 240, 255, .1); display: grid; place-items: center; color: var(--cian-claro); }
@@ -606,6 +614,7 @@ body.robo #btnEnviar { background: var(--turno); color: var(--noche); }
   .podio { min-height: 300px; }
   .podio__col { width: 150px; }
 }
+body.modo-equipos .sugerencias { max-height: min(380px, max(150px, calc(var(--alto-visible, 100vh) - 170px))); }
 /* En móviles: sin teclado físico y con menos carga gráfica (ayuda a que el sistema no recargue la página). */
 @media (pointer: coarse) {
   .atajos { display: none; }

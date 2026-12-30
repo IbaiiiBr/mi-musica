@@ -9,6 +9,7 @@ import { Efectos } from './audio/efectos.js';
 import { Juego } from './juego/juego.js';
 import { TIPOS_PISTA } from './juego/pistas.js';
 import { PartidaEquipos } from './juego/equipos.js';
+import { Reloj } from './juego/reloj.js';
 import { GENEROS } from './biblioteca/biblioteca.js';
 import { ReproductorYouTube, buscarVideo, enlaceBusquedaYouTube, enlaceSpotify } from './fuentes/youtube.js';
 import { Visualizador } from './interfaz/visualizador.js';
@@ -30,6 +31,7 @@ const el = {
   btnSonido: $('btnSonido'), btnTerminar: $('btnTerminar'),
   marcador: $('marcador'), marcadorEq: [$('marcador1'), $('marcador2')], jug: [$('jug1'), $('jug2')],
   puntosEq: [$('puntos1'), $('puntos2')], totalEq: [$('total1'), $('total2')],
+  reloj: $('reloj'), relojTexto: $('relojTexto'), relojEtq: $('relojEtq'), relojBarra: $('relojBarra'),
   turno: $('turno'), turnoBanner: $('turnoBanner'), turnoEtq: $('turnoEtq'), turnoTitulo: $('turnoTitulo'), turnoValor: $('turnoValor'),
   pistasPanel: $('pistasPanel'),
   escenario: $('escenario'), vistaJuego: $('vistaJuego'), vistaResultado: $('vistaResultado'),
@@ -113,7 +115,7 @@ let porRestaurar = null;
 
 function guardar() {
   if (!juego?.actual) return;
-  guardarPartida({ modo, juego: juego.foto(), equipos: equipos ? { ...equipos } : null });
+  guardarPartida({ modo, juego: juego.foto(), equipos: equipos ? { ...equipos } : null, restan: reloj.enMarcha ? reloj.restan : null });
 }
 
 function pintarContinuar() {
@@ -138,7 +140,7 @@ el.btnContinuar.addEventListener('click', () => {
     return;
   }
   // El tema a medias vuelve a empezar desde el mismo punto (mismo turno, segundos y pistas).
-  if (eq && !g.juego.resuelta) { porRestaurar = { ...g.juego, fase: eq.fase }; eq.tema -= 1; }
+  if (eq && !g.juego.resuelta) { porRestaurar = { ...g.juego, fase: eq.fase, restan: g.restan }; eq.tema -= 1; }
   else if (!g.juego.resuelta) porRestaurar = g.juego;
   iniciarModo(g.modo, { equipos: eq, foto: g.juego });
 });
@@ -256,6 +258,7 @@ async function iniciarModo(m, previo = {}) {
   if (equipos) pintarMarcador();
   mostrarPantalla('app');
   if (!visual) visual = new Visualizador($('visual'), motor, { onNivel: (n) => document.body.style.setProperty('--nivel', n) });
+  pararReloj();
   juego?.cancelar();
   juego = new Juego({ canciones: pool, todas: canciones, motor, efectos, eventos });
   if (previo.foto) juego.restaurar(previo.foto); else porRestaurar = null;
@@ -295,6 +298,7 @@ const eventos = {
     if (misma && !equipos) {
       for (const b of [...el.pistas.children]) if (r.pistas.includes(b.dataset.id)) usarPista(TIPOS_PISTA.find((x) => x.id === b.dataset.id), b);
     }
+    if (equipos) iniciarReloj(misma ? r.restan : null);
     guardar();
   },
   onProgreso(t, total) { pintarProgreso(t, total); },
@@ -439,9 +443,40 @@ function pintarTurno() {
   }
 }
 
+// ---------------------------------------------------------------- por equipos: cuenta atrás
+let ultimoSegundo = -1;
+const reloj = new Reloj({
+  onCambio(restan, total) {
+    const s = Math.ceil(restan);
+    el.relojBarra.style.transform = `scaleX(${restan / total})`;
+    if (s === ultimoSegundo) return;
+    ultimoSegundo = s;
+    el.relojTexto.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    el.reloj.classList.toggle('reloj--urgente', s <= 10);
+    if (s % 5 === 0) guardar(); // para continuar con el tiempo que quedaba
+  },
+  onFin() {
+    if (!equipos || !juego?.actual || juego.resuelta) return;
+    efectos.error();
+    limpiarSeleccion(true);
+    if (equipos.fase === 'turno') pasarARobo(`Se acabó el tiempo del ${equipos.nombre(equipos.turno)}`);
+    else { equipos.nadie(); juego.revelar(); }
+  },
+});
+function iniciarReloj(restan) {
+  const robo = equipos.fase === 'robo';
+  const total = robo ? CONFIG.segundosRobo : CONFIG.segundosTurno;
+  ultimoSegundo = -1;
+  el.reloj.hidden = false;
+  el.relojEtq.textContent = `${robo ? 'Robo' : 'Turno'} · ${equipos.nombre(equipos.equipoQueJuega())}`;
+  reloj.iniciar(total, restan ?? total);
+}
+function pararReloj() { reloj.parar(); el.reloj.hidden = true; }
+
 function pasarARobo(motivo) {
   const falla = equipos.turno;
   equipos.pasarARobo();
+  iniciarReloj();
   guardar();
   el.turnoBanner.innerHTML = `<b>${esc(motivo)}</b>pierde el tema, pero no resta puntos`;
   el.turnoBanner.hidden = false;
@@ -626,6 +661,7 @@ el.btnRevelar.addEventListener('click', () => {
 function mostrarResultado(actual, acierto, premio) {
   const { cancion, info } = actual;
   const token = ++tokenResultado;
+  pararReloj();
   guardar();
   el.btnPlay.classList.remove('sonando');
   document.body.classList.remove('robo');
@@ -722,6 +758,7 @@ el.btnSiguiente.addEventListener('click', pasarCancion);
 el.btnReintentar.addEventListener('click', pasarCancion);
 
 function pararTodo({ cancelar }) {
+  pararReloj();
   tokenResultado++;
   clearTimeout(cargandoTimer);
   el.cargando.hidden = true;

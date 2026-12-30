@@ -6,6 +6,9 @@ export const CONFIG = {
   extraSeconds: 2,
   // Número máximo de veces que se puede pulsar "+2 segundos" (1 + 4×2 = 9 s como máximo).
   maxExtras: 4,
+  // Por equipos: segundos para responder cada tema y para el intento de robo.
+  segundosTurno: 120,
+  segundosRobo: 30,
   // Fundido mínimo (s) al principio y final de cada fragmento para evitar chasquidos.
   // Está DENTRO del fragmento: dura exactamente fragmentSeconds.
   clickFade: 0.010,
