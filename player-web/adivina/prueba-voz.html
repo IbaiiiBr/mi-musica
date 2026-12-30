@@ -43,7 +43,7 @@
   import { cargarBiblioteca } from './js/biblioteca/biblioteca.js';
   import { obtenerLetras } from './js/voz/letras.js';
   import { escuchar, hayEscucha } from './js/voz/escucha.js';
-  import { comparar, esAcierto, decidir } from './js/voz/comparador.js';
+  import { comparar, esAcierto, decidir, MAX_ESCUCHAS } from './js/voz/comparador.js';
   const $ = (id) => document.getElementById(id);
   const FAMOSAS = ['Gasolina', 'Despacito (Remix)', 'Danza Kuduro', 'Tusa', 'Dákiti', 'Ella Quiere Beber (Remix)', 'Con Calma', 'Safaera', 'Quevedo: Bzrp Music Sessions, Vol. 52', 'Mi Gente', 'Yonaguni', 'Me Porto Bonito', 'Taki Taki', 'Callaíta', 'China', 'Rompe'];
   const SEGUNDOS = 12;
@@ -84,7 +84,7 @@
       const ok = que === 'acierto';
       $('oido').textContent = textos[0] ? `He entendido: «${textos[0]}»` : 'No he entendido nada.';
       if (que === 'duda') {
-        $('veredicto').textContent = 'No lo tengo claro: canta otro trozo';
+        $('veredicto').textContent = escuchas.at(-1).r.oidas < 8 ? 'Te he oído poco: canta otro trozo, más cerca del micro' : 'Casi: canta otro trozo para confirmarlo';
         $('veredicto').className = '';
         return;
       }
@@ -94,7 +94,7 @@
       ultimo = { c: c.titulo, ok, e: escuchas.length, p: m.puntos.toFixed(1), n: m.coinciden, t: escuchas.map((x) => x.t).join(' / ') };
       $('opinion').hidden = false;
     } catch (e) { $('oido').textContent = `${e.message}.`; }
-    finally { clearInterval(tic); sesion = null; $('txtCantar').textContent = ultimo ? 'Repetir' : 'Cantar otro trozo'; $('btnSaltar').disabled = false; }
+    finally { clearInterval(tic); sesion = null; $('txtCantar').textContent = ultimo ? 'Repetir' : escuchas.length ? `Cantar otro trozo (${escuchas.length + 1} de ${MAX_ESCUCHAS})` : 'Cantar'; $('btnSaltar').disabled = false; }
   });
   $('opinion').addEventListener('click', (e) => {
     const b = e.target.closest('[data-canto]');

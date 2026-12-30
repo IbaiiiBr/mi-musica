@@ -47,7 +47,7 @@ function parecido(a, b, memo) {
 
 /**
  * Mejor tramo común entre lo cantado y la letra (alineación local).
- * Devuelve { puntos, coinciden, nuevas, cobertura }: palabras que encajan, las que no son del título y qué parte de lo cantado encaja.
+ * Devuelve { puntos, coinciden, nuevas, cobertura, oidas }: palabras que encajan, las que no son del título, qué parte de lo cantado encaja y cuántas se han oído.
  */
 export function comparar(cantado, letra, titulo = '') {
   const A = Array.isArray(cantado) ? cantado : palabras(cantado);
@@ -76,7 +76,7 @@ export function comparar(cantado, letra, titulo = '') {
     }
     previa = fila;
   }
-  return { puntos: mejor.p, coinciden: mejor.n, nuevas: mejor.x, cobertura: A.length ? mejor.n / A.length : 0 };
+  return { puntos: mejor.p, coinciden: mejor.n, nuevas: mejor.x, cobertura: A.length ? mejor.n / A.length : 0, oidas: A.length };
 }
 
 /** Umbrales calibrados con las letras de la biblioteca y errores de reconocimiento simulados. */
@@ -90,9 +90,14 @@ export function esAcierto(r) {
 
 /**
  * Decide un intento con todo lo escuchado hasta ahora (un resultado de comparar() por escucha, el mejor de cada una).
- * Devuelve 'acierto', 'duda' (cantad un poco más, no gasta el intento) o 'no'.
+ *  - 'acierto': encaja con la letra.
+ *  - 'no': se han oído palabras de sobra y casi ninguna encaja (era otra canción), o ya no quedan escuchas.
+ *  - 'duda': se ha oído poco o encaja a medias; se pide otro trozo y no gasta el intento.
  */
 export function decidir(resultados) {
   if (resultados.some(esAcierto)) return 'acierto';
-  return resultados.length < MAX_ESCUCHAS ? 'duda' : 'no';
+  if (resultados.length >= MAX_ESCUCHAS) return 'no';
+  const oidas = resultados.reduce((n, r) => n + r.oidas, 0);
+  const mejor = Math.max(...resultados.map((r) => r.puntos));
+  return oidas >= 12 && mejor < 1.25 ? 'no' : 'duda';
 }
